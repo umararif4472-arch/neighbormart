@@ -9,8 +9,11 @@ import '../core/widgets/brand_mark.dart';
 import '../core/widgets/profile_header.dart';
 import '../data/models/listing.dart';
 import '../state/app_state.dart';
+import 'features/explore/advisor_screen.dart';
+import 'features/explore/smart_search_screen.dart';
 import 'features/list_item/list_item_screen.dart';
 import 'features/profile/manage_items_screen.dart';
+import 'features/services/services_screen.dart';
 import 'features/profile/settings_screen.dart';
 import 'features/trust/trust_explainer_screen.dart';
 
@@ -256,6 +259,31 @@ class AppDrawer extends StatelessWidget {
               selected: false,
               activeTint: activeTint,
               onTap: () => _push(context, const ManageItemsScreen()),
+            ),
+            const _GroupLabel('AI & Services'),
+            _DrawerRow(
+              key: const ValueKey('drawer-smart-search'),
+              icon: Icons.manage_search,
+              label: 'Smart Search',
+              selected: false,
+              activeTint: activeTint,
+              onTap: () => _push(context, const SmartSearchScreen()),
+            ),
+            _DrawerRow(
+              key: const ValueKey('drawer-advisor'),
+              icon: Icons.record_voice_over_outlined,
+              label: 'AI Shopping Assistant',
+              selected: false,
+              activeTint: activeTint,
+              onTap: () => _push(context, const AdvisorScreen()),
+            ),
+            _DrawerRow(
+              key: const ValueKey('drawer-services'),
+              icon: Icons.room_service_outlined,
+              label: 'Services',
+              selected: false,
+              activeTint: activeTint,
+              onTap: () => _push(context, const ServicesScreen()),
             ),
             const _GroupLabel('App'),
             _DrawerRow(

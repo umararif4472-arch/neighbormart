@@ -10,9 +10,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../../data/models/item.dart';
 import '../../../data/models/listing.dart';
+import '../../../data/services/ai/ai_service.dart';
 import '../../../data/services/photo_upload_service.dart';
 import '../../../state/app_state.dart';
+import '../ai_session.dart';
 import '../explore/listing_section_view.dart';
+import 'ai_fill_card.dart';
 import 'list_listing_screen.dart';
 import 'photo_upload_field.dart';
 
@@ -74,6 +77,10 @@ class _ListItemScreenState extends State<ListItemScreen> {
   String _pickupPref = 'either';
   int _step = 0;
   bool _draftLoaded = false;
+
+  /// True once the AI has filled the condition from a photo, so the
+  /// condition field carries the "AI estimate" hint (web parity).
+  bool _aiConditionApplied = false;
 
   /// Photos for this listing (Phase 4): each entry tracks its upload to
   /// Cloudinary. Only finished uploads (remote URLs) are published or
@@ -500,6 +507,7 @@ class _ListItemScreenState extends State<ListItemScreen> {
             ? 'Describe the condition honestly.'
             : null,
       ),
+      if (_aiConditionApplied) const AiConditionHint(),
       const SizedBox(height: 20),
       PhotoUploadField(
         section: ListingSection.items,
@@ -507,7 +515,34 @@ class _ListItemScreenState extends State<ListItemScreen> {
         onChanged: _onPhotosChanged,
         fallbackCategory: _category,
       ),
+      if (_photoEntries.isNotEmpty) ...[
+        const SizedBox(height: 16),
+        AiFillCard(
+          cover: _photoEntries.first,
+          userId: aiUserId(context.read<AppState>()),
+          onApply: _applyAiSuggestion,
+        ),
+      ],
     ];
+  }
+
+  /// Writes an AI photo suggestion into the wizard's fields (web
+  /// PhotosStep order/semantics, adapted to this wizard's steps:
+  /// condition lives in Details here, and this flow has no PKR price
+  /// field — its fee/deposit are the legacy borrow terms — so the
+  /// suggested price is not applied).
+  void _applyAiSuggestion(AiListingSuggestion suggestion) {
+    setState(() {
+      _title.text = suggestion.title;
+      _desc.text = suggestion.description;
+      if (suggestion.section == ListingSection.items &&
+          kItemCategories.contains(suggestion.category)) {
+        _category = suggestion.category;
+      }
+      _condition.text = suggestion.condition;
+      _aiConditionApplied = true;
+    });
+    _saveDraft();
   }
 
   String? _moneyValidator(String? v) {

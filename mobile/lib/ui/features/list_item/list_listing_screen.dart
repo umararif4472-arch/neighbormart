@@ -5,9 +5,12 @@ import '../../../core/cloudinary_config.dart';
 import '../../../core/observability.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../../data/models/listing.dart';
+import '../../../data/services/ai/ai_service.dart';
 import '../../../data/services/photo_upload_service.dart';
 import '../../../state/app_state.dart';
+import '../ai_session.dart';
 import '../explore/listing_section_view.dart';
+import 'ai_fill_card.dart';
 import 'photo_upload_field.dart';
 
 /// Phase 5: post a listing in the vehicles / properties / arenas
@@ -32,6 +35,10 @@ class _ListListingScreenState extends State<ListListingScreen> {
   /// Phase 4: photos upload to Cloudinary as they are picked; only
   /// finished uploads (remote URLs) are published.
   final List<ListingPhoto> _photoEntries = [];
+
+  /// True once the AI has filled the vehicle condition from a photo,
+  /// so the condition field carries the "AI estimate" hint.
+  bool _aiConditionApplied = false;
 
   List<String> get _uploadedPhotoUrls => uploadedUrlsOf(_photoEntries);
 
@@ -378,9 +385,41 @@ class _ListListingScreenState extends State<ListListingScreen> {
             photos: _photoEntries,
             onChanged: _onPhotosChanged,
           ),
+          if (_photoEntries.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            AiFillCard(
+              cover: _photoEntries.first,
+              userId: aiUserId(context.read<AppState>()),
+              onApply: _applyAiSuggestion,
+              extraNoteFor: (suggestion) => suggestion.section != widget.section
+                  ? 'The AI read this as a ${kSectionLabel[suggestion.section] ?? suggestion.section.name} item — you are posting in ${kSectionLabel[widget.section]}, so check the details.'
+                  : null,
+            ),
+          ],
         ],
       ),
     );
+  }
+
+  /// Writes an AI photo suggestion into this form's fields (web
+  /// PhotosStep semantics, adapted per section).
+  void _applyAiSuggestion(AiListingSuggestion suggestion) {
+    setState(() {
+      _title.text = suggestion.title;
+      _desc.text = suggestion.description;
+      if (widget.section == ListingSection.vehicles) {
+        _condition.text = suggestion.condition;
+        _aiConditionApplied = true;
+      }
+      if (widget.section == ListingSection.properties) {
+        for (final type in PropertyType.values) {
+          if (type.name == suggestion.category) _propertyType = type;
+        }
+      }
+      if (suggestion.suggestedPricePkr != null && _type != ListingType.borrow) {
+        _price.text = '${suggestion.suggestedPricePkr}';
+      }
+    });
   }
 
   Widget _field(
@@ -456,6 +495,7 @@ class _ListListingScreenState extends State<ListListingScreen> {
           ),
           const SizedBox(height: 14),
           _field(_condition, 'Condition', 'e.g. Total genuine, new tyres'),
+          if (_aiConditionApplied) const AiConditionHint(),
           const SizedBox(height: 14),
           _field(_regCity, 'Registration city', 'Lahore'),
           SwitchListTile(
