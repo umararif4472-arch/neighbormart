@@ -4,7 +4,7 @@ import type { Listing, ListingSection, ListingType, PriceUnit } from '@/types'
 import { ITEM_CATEGORIES, LISTING_SECTIONS, PROPERTY_TYPES } from '@/types'
 import { useApp } from '@/context/AppContext'
 import { useListItemDraft } from './useListItemDraft'
-import { listingsApi, toErrorMessage } from '@/services'
+import { analyzeListingPhoto, listingsApi, photoUrlToInlineImage, toErrorMessage } from '@/services'
 import { logListingCreated } from '@/services/analytics'
 import { SECTION_META } from '@/utils/categoryMeta'
 import { formatMoney } from '@/utils/money'
@@ -47,6 +47,8 @@ export function ListItemPage() {
   const [published, setPublished] = useState<Listing | null>(null)
   /** In-flight photo uploads — navigation/publish wait for these. */
   const [pendingUploads, setPendingUploads] = useState(0)
+  /** True once the AI camera has pre-filled fields (condition hint). */
+  const [aiApplied, setAiApplied] = useState(false)
 
   const step = LIST_ITEM_STEPS[form.stepIndex]
   const draft = form.draft
@@ -211,6 +213,7 @@ export function ListItemPage() {
             errors={form.errors}
             showErrors={form.showErrors}
             setField={setField}
+            aiApplied={aiApplied}
           />
         )}
         {form.stepIndex === 2 && (
@@ -218,6 +221,9 @@ export function ListItemPage() {
             draft={draft}
             errors={form.errors}
             showErrors={form.showErrors}
+            setField={setField}
+            userId={owner.id}
+            onAiApplied={() => setAiApplied(true)}
             onPhotosChange={(urls) => dispatchForm({ type: 'photos_set', urls })}
             onPendingChange={setPendingUploads}
           />
@@ -364,7 +370,13 @@ function SectionStep({ draft, errors, showErrors, setField }: StepProps) {
   )
 }
 
-function DetailsStep({ draft, errors, showErrors, setField }: StepProps) {
+function DetailsStep({
+  draft,
+  errors,
+  showErrors,
+  setField,
+  aiApplied = false,
+}: StepProps & { aiApplied?: boolean }) {
   const num = (field: DraftField) => ({
     value: draft[field] as number | '',
     onChange: (e: ChangeEvent<HTMLInputElement>) =>
@@ -412,6 +424,7 @@ function DetailsStep({ draft, errors, showErrors, setField }: StepProps) {
             onChange={(e) => setField('condition', e.target.value)}
             error={fieldError(errors, showErrors, 'condition')}
           />
+          {aiApplied && <AiConditionHint />}
           {draft.listingType !== 'sell' && (
             <>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -528,6 +541,7 @@ function DetailsStep({ draft, errors, showErrors, setField }: StepProps) {
             onChange={(e) => setField('condition', e.target.value)}
             error={fieldError(errors, showErrors, 'condition')}
           />
+          {aiApplied && <AiConditionHint />}
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="Registration city"
@@ -728,21 +742,82 @@ function DetailsStep({ draft, errors, showErrors, setField }: StepProps) {
   )
 }
 
+/** Small marker shown next to AI-filled condition (a photo guess). */
+function AiConditionHint() {
+  return (
+    <p className="text-xs font-medium text-terracotta-700 dark:text-terracotta-300">
+      AI estimate — suggested from your photo. Check it and change it if it looks off.
+    </p>
+  )
+}
+
 function PhotosStep({
   draft,
   errors,
   showErrors,
+  setField,
+  userId,
+  onAiApplied,
   onPhotosChange,
   onPendingChange,
 }: {
   draft: ListItemDraft
   errors: FormErrors
   showErrors: boolean
+  setField: (field: DraftField, value: ListItemDraft[DraftField]) => void
+  userId: string
+  onAiApplied: () => void
   onPhotosChange: (urls: string[]) => void
   onPendingChange: (pending: number) => void
 }) {
   const limit = PHOTO_LIMITS[draft.section]
   const minimum = PHOTO_MINIMUM[draft.section] ?? 0
+  const [aiState, setAiState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle')
+  const [aiMessage, setAiMessage] = useState<string | null>(null)
+
+  /**
+   * Optional AI camera (Phase 1 prototype): analyze the cover photo and
+   * pre-fill the draft. Strictly additive — every failure lands in an
+   * inline message and the manual flow continues untouched.
+   */
+  async function handleAiFill() {
+    const cover = draft.photos[0]
+    if (!cover || aiState === 'loading') return
+    setAiState('loading')
+    setAiMessage(null)
+    try {
+      const image = await photoUrlToInlineImage(cover)
+      const suggestion = await analyzeListingPhoto(image, userId)
+      // Section first: changing it coerces deal type/price unit in the
+      // reducer, so the remaining fields must be applied after it.
+      if (suggestion.section !== draft.section) setField('section', suggestion.section)
+      setField('title', suggestion.title)
+      setField('description', suggestion.description)
+      if (suggestion.section === 'items' && suggestion.category) {
+        setField('category', suggestion.category as ListItemDraft['category'])
+      }
+      if (suggestion.section === 'properties' && suggestion.category) {
+        setField('propertyType', suggestion.category as ListItemDraft['propertyType'])
+      }
+      if (suggestion.section === 'items' || suggestion.section === 'vehicles') {
+        setField('condition', suggestion.condition)
+      }
+      if (suggestion.suggestedPricePkr != null && draft.listingType !== 'borrow') {
+        setField('price', suggestion.suggestedPricePkr)
+      }
+      onAiApplied()
+      setAiState('done')
+      setAiMessage(
+        suggestion.visibleDamage.length > 0
+          ? `AI filled in the details — it also spotted: ${suggestion.visibleDamage.join('; ')}. Review everything on the Details and Price steps before publishing.`
+          : 'AI filled in the details. Review everything on the Details and Price steps before publishing.',
+      )
+    } catch (error) {
+      setAiState('error')
+      setAiMessage(toErrorMessage(error))
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <h2 className="font-display text-lg font-bold text-bark">Photos</h2>
@@ -760,6 +835,34 @@ function PhotosStep({
         onPhotosChange={onPhotosChange}
         onPendingChange={onPendingChange}
       />
+
+      {draft.photos.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-2xl border border-terracotta-200 dark:border-terracotta-800 bg-terracotta-50 dark:bg-terracotta-900/50 px-4 py-3">
+          <Button
+            variant="secondary"
+            size="sm"
+            className="self-start"
+            loading={aiState === 'loading'}
+            onClick={handleAiFill}
+          >
+            {aiState === 'loading' ? 'Looking at your photo…' : 'Fill details with AI'}
+          </Button>
+          <p className="text-xs text-bark-light">
+            Your photo is sent to Google AI to suggest details. You can review and edit
+            everything.
+          </p>
+          {aiState === 'done' && aiMessage && (
+            <p role="status" className="text-sm font-medium text-moss-700 dark:text-moss-300">
+              {aiMessage}
+            </p>
+          )}
+          {aiState === 'error' && aiMessage && (
+            <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">
+              {aiMessage}
+            </p>
+          )}
+        </div>
+      )}
 
       {fieldError(errors, showErrors, 'photos') && (
         <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">

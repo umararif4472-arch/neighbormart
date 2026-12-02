@@ -193,6 +193,30 @@ describe('listItemFormReducer', () => {
     })
     expect(listItemFormReducer(dirty, { type: 'reset' })).toEqual(initialListItemFormState)
   })
+
+  it('AI pre-fill lands through ordinary field actions (section first)', () => {
+    // Mirrors the PhotosStep AI flow: section is applied before the
+    // other fields so its coercion cannot clobber them afterwards.
+    let s = listItemFormReducer(initialListItemFormState, {
+      type: 'field',
+      field: 'section',
+      value: 'vehicles',
+    })
+    s = listItemFormReducer(s, { type: 'field', field: 'title', value: 'Toyota Corolla GLi 2020' })
+    s = listItemFormReducer(s, {
+      type: 'field',
+      field: 'description',
+      value: 'Neat and clean Corolla, total genuine, new tyres fitted last month.',
+    })
+    s = listItemFormReducer(s, { type: 'field', field: 'condition', value: 'Good' })
+    s = listItemFormReducer(s, { type: 'field', field: 'price', value: 8000 })
+    expect(s.draft.section).toBe('vehicles')
+    expect(s.draft.listingType).toBe('rent') // coerced by the section switch
+    expect(s.draft.title).toBe('Toyota Corolla GLi 2020')
+    expect(s.draft.condition).toBe('Good')
+    expect(s.draft.price).toBe(8000)
+    expect(s.dirty).toBe(true)
+  })
 })
 
 describe('draft persistence helpers', () => {

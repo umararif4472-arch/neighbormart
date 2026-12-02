@@ -8,6 +8,12 @@
 
 export const LISTING_RATE_LIMIT = { limit: 10, windowMs: 24 * 60 * 60 * 1000 } as const
 export const MESSAGE_RATE_LIMIT = { limit: 30, windowMs: 60 * 1000 } as const
+/**
+ * AI photo analysis (Phase 1 prototype): the free Gemini tier allows
+ * only ~20 Flash requests/day for the WHOLE project, so each user is
+ * capped well below that — 3 analyses per 24 hours.
+ */
+export const AI_ANALYSIS_RATE_LIMIT = { limit: 3, windowMs: 24 * 60 * 60 * 1000 } as const
 
 export interface WindowState {
   windowStart: string | null

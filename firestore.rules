@@ -392,20 +392,26 @@ service cloud.firestore {
     match /rateLimits/{uid} {
       allow read: if isUser(uid);
       // Owner-only; counts may rise by at most 1 per write or reset to
-      // 1 when a window rolls over. Only the six counter fields exist.
+      // 1 when a window rolls over. Only the eight counter fields exist
+      // (listings, messages, and the AI-analysis daily cap).
       allow create, update: if isUser(uid)
         && request.resource.data.keys().hasOnly([
           'listingsCount', 'listingsWindowStartTs', 'lastListingId',
-          'messagesCount', 'messagesWindowStartTs', 'lastMessageId'])
+          'messagesCount', 'messagesWindowStartTs', 'lastMessageId',
+          'aiAnalysisCount', 'aiAnalysisWindowStartTs'])
         && request.resource.data.get('listingsCount', 0) is int
         && request.resource.data.get('messagesCount', 0) is int
+        && request.resource.data.get('aiAnalysisCount', 0) is int
         && (resource == null
           || ((request.resource.data.get('listingsCount', 0) == resource.data.get('listingsCount', 0)
               || request.resource.data.get('listingsCount', 0) == resource.data.get('listingsCount', 0) + 1
               || request.resource.data.get('listingsCount', 0) == 1)
             && (request.resource.data.get('messagesCount', 0) == resource.data.get('messagesCount', 0)
               || request.resource.data.get('messagesCount', 0) == resource.data.get('messagesCount', 0) + 1
-              || request.resource.data.get('messagesCount', 0) == 1)));
+              || request.resource.data.get('messagesCount', 0) == 1)
+            && (request.resource.data.get('aiAnalysisCount', 0) == resource.data.get('aiAnalysisCount', 0)
+              || request.resource.data.get('aiAnalysisCount', 0) == resource.data.get('aiAnalysisCount', 0) + 1
+              || request.resource.data.get('aiAnalysisCount', 0) == 1)));
       allow delete: if false;
     }
   }

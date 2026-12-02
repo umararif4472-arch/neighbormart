@@ -64,6 +64,13 @@ export const adminApi: typeof mockAdmin = isFirebaseConfigured
   : mockAdmin
 
 export { ApiError, isApiError, toErrorMessage } from './errors'
+export {
+  AiServiceError,
+  isAiServiceError,
+  analyzeListingPhoto,
+  photoUrlToInlineImage,
+} from './aiService'
+export type { AiListingSuggestion, AiCondition } from './aiService'
 export type { BrowseListingsQuery, ListingsCursor, ListingsPage } from './pagination'
 export { LISTINGS_PAGE_SIZE } from './pagination'
 export type { CreateRequestInput, ReportIssueInput, RequestMutationResult } from './requests'

@@ -2,6 +2,7 @@ import { doc, getDoc, setDoc, Timestamp } from 'firebase/firestore/lite'
 import { getDb } from '../firebase'
 import { ApiError } from '../errors'
 import {
+  AI_ANALYSIS_RATE_LIMIT,
   checkWindow,
   LISTING_RATE_LIMIT,
   MESSAGE_RATE_LIMIT,
@@ -25,6 +26,8 @@ interface CounterDoc {
   messagesCount?: number
   messagesWindowStartTs?: Timestamp
   lastMessageId?: string
+  aiAnalysisCount?: number
+  aiAnalysisWindowStartTs?: Timestamp
 }
 
 function toWindowState(count?: number, start?: Timestamp): WindowState {
@@ -78,6 +81,42 @@ async function bump(uid: string, kind: 'listings' | 'messages', targetId: string
       messagesCount: decision.count,
       messagesWindowStartTs: Timestamp.fromDate(new Date(decision.windowStart!)),
       lastMessageId: targetId,
+    },
+    { merge: true },
+  )
+}
+
+/**
+ * AI photo analysis quota (Phase 1 prototype). Unlike listings and
+ * messages there is no created document to bind the counter to — the
+ * Gemini free tier is a shared project-wide pool (~20 Flash calls a
+ * day), so this is a plain per-user daily cap enforced client-side and
+ * bounded by the rateLimits rules (counts may only rise by 1 or reset).
+ * Throws ApiError('rate-limited') when the window is exhausted.
+ */
+export async function bumpAiAnalysisQuota(uid: string): Promise<void> {
+  const db = getDb()
+  const ref = doc(db, 'rateLimits', uid)
+  const snap = await getDoc(ref)
+  const data = (snap.exists() ? snap.data() : {}) as CounterDoc
+  const nowIso = new Date().toISOString()
+  const decision = checkWindow(
+    toWindowState(data.aiAnalysisCount, data.aiAnalysisWindowStartTs),
+    nowIso,
+    AI_ANALYSIS_RATE_LIMIT.limit,
+    AI_ANALYSIS_RATE_LIMIT.windowMs,
+  )
+  if (!decision.allowed) {
+    throw new ApiError(
+      'rate-limited',
+      'You have used your 3 free AI photo analyses for today — the AI fills are capped while NeighborMart is on the free AI plan. You can still fill everything in manually, or try AI again tomorrow.',
+    )
+  }
+  await setDoc(
+    ref,
+    {
+      aiAnalysisCount: decision.count,
+      aiAnalysisWindowStartTs: Timestamp.fromDate(new Date(decision.windowStart!)),
     },
     { merge: true },
   )

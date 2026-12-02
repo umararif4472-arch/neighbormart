@@ -46,6 +46,11 @@ function requireApp(): FirebaseApp {
   return app
 }
 
+/** The initialized app instance (Firebase AI Logic needs it directly). */
+export function getFirebaseApp(): FirebaseApp {
+  return requireApp()
+}
+
 export function getFirebaseAuth(): Auth {
   auth ??= getAuth(requireApp())
   return auth
