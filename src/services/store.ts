@@ -7,6 +7,7 @@ import type {
   Message,
   Review,
   SearchAlert,
+  ServiceBooking,
   User,
 } from '@/types'
 import { ApiError } from './errors'
@@ -40,6 +41,8 @@ interface Database {
   audit: AuditEntry[]
   /** Feature 2: saved smart-search alerts (stored only — never sent). */
   searchAlerts: SearchAlert[]
+  /** Services: bookings for NeighborMart's own paid services. */
+  serviceBookings: ServiceBooking[]
 }
 
 function createDatabase(): Database {
@@ -54,6 +57,7 @@ function createDatabase(): Database {
     reports: [],
     audit: [],
     searchAlerts: [],
+    serviceBookings: [],
   }
 }
 

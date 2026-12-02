@@ -17,6 +17,9 @@ import { sectionAccent } from '@/utils/sectionAccent'
 import { usePageMeta } from '@/hooks/usePageMeta'
 import { APP_NAME, APP_TAGLINE } from '@/config'
 import { excludeBlockedOwners } from '@/utils/blocking'
+import { SERVICES_CATALOG } from '@/services'
+import { formatMoney } from '@/utils/money'
+import { ServiceIcon } from '@/features/services/serviceIcons'
 
 const HOW_IT_WORKS = [
   {
@@ -260,6 +263,46 @@ export function LandingPage() {
               </li>
             )
           })}
+        </ul>
+      </section>
+
+      {/* NeighborMart's own services — the team does it for you */}
+      <section aria-labelledby="services-strip" className="flex flex-col gap-6">
+        <div>
+          <h2
+            id="services-strip"
+            className="font-display text-2xl font-extrabold text-bark sm:text-3xl"
+          >
+            Or let our team do it
+          </h2>
+          <p className="mt-1 text-sm text-bark-light">
+            NeighborMart services, done by us here in Lahore — pay only when the work is done.
+          </p>
+        </div>
+        <ul className="grid list-none gap-4 sm:grid-cols-3">
+          {SERVICES_CATALOG.map((service) => (
+            <li key={service.id}>
+              <Link
+                to="/services"
+                className="group flex h-full flex-col gap-2 rounded-3xl border border-bark/10 bg-surface p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-terracotta-600"
+              >
+                <span
+                  aria-hidden
+                  className="flex h-12 w-12 items-center justify-center rounded-2xl bg-terracotta-50 text-terracotta-700 transition-transform group-hover:scale-110 dark:bg-terracotta-900/50 dark:text-terracotta-200"
+                >
+                  <ServiceIcon icon={service.icon} className="h-6 w-6" />
+                </span>
+                <span className="font-display text-base font-bold text-bark">{service.name}</span>
+                <span className="text-xs leading-relaxed text-bark-light">{service.tagline}</span>
+                <span className="mt-auto pt-1 text-xs font-semibold text-terracotta-700 dark:text-terracotta-300">
+                  {service.pricePkr !== null
+                    ? `${formatMoney(service.pricePkr, 'PKR')} flat`
+                    : '5% only if it sells'}{' '}
+                  →
+                </span>
+              </Link>
+            </li>
+          ))}
         </ul>
       </section>
 

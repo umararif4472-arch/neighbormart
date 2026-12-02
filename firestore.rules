@@ -394,6 +394,46 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // --- NeighborMart Services bookings ---------------------------------------
+    // Bookings for the team's own paid services (Sell It For Me, car and
+    // house inspections). Owners create them (always starting at
+    // 'requested'), read and cancel their own; admins read all and work
+    // the queue. Status is the ONLY field an update may ever touch:
+    // admins move it to confirmed/completed/cancelled, and an owner may
+    // only cancel a booking that is still 'requested'. Payment is
+    // offline in this release — no payment fields exist on the doc.
+    match /serviceBookings/{bookingId} {
+      allow read: if signedIn()
+        && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'requested'
+        && request.resource.data.keys().hasOnly([
+          'uid', 'serviceId', 'serviceName', 'pricePkr', 'listingRef',
+          'area', 'phone', 'preferredDate', 'timeWindow', 'notes',
+          'status', 'createdAt'])
+        && request.resource.data.serviceId is string
+        && request.resource.data.serviceName is string
+        && (request.resource.data.pricePkr == null
+          || request.resource.data.pricePkr is number)
+        && request.resource.data.listingRef is string
+        && request.resource.data.area is string
+        && request.resource.data.phone is string
+        && request.resource.data.preferredDate is string
+        && request.resource.data.timeWindow in ['morning', 'afternoon', 'evening']
+        && request.resource.data.notes is string
+        && request.resource.data.createdAt is string;
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((isAdmin()
+              && request.resource.data.status in ['confirmed', 'completed', 'cancelled'])
+            || (resource.data.uid == request.auth.uid
+              && resource.data.status == 'requested'
+              && request.resource.data.status == 'cancelled'));
+      allow delete: if signedIn()
+        && (resource.data.uid == request.auth.uid || isAdmin());
+    }
+
     // --- Rate-limit counters (Phase 8) ---------------------------------------
     // Phase 9 audit log: admins read it; admins append entries about
     // their own actions; nobody can edit or delete history.

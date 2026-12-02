@@ -56,6 +56,7 @@ const SECTION_LINKS = [
   { to: '/vehicles', label: 'Vehicles' },
   { to: '/properties', label: 'Properties' },
   { to: '/arenas', label: 'Arenas' },
+  { to: '/services', label: 'Services' },
 ] as const
 
 function Navbar() {

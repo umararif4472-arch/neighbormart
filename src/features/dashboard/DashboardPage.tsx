@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { TrustBadge } from '@/components/ui/Trust'
 import { cn } from '@/utils/cn'
 import { RequestCard } from './RequestCard'
+import { ServiceBookingsSection } from './ServiceBookingsSection'
 import { ReviewModal } from './ReviewModal'
 import { ReportIssueModal } from './ReportIssueModal'
 import { EditListingModal } from './EditListingModal'
@@ -674,6 +675,9 @@ export function DashboardPage() {
           )}
         </div>
       )}
+
+      {/* MY SERVICE BOOKINGS — NeighborMart's own services */}
+      {state.currentUser && <ServiceBookingsSection userId={state.currentUser.id} />}
 
       {reviewTarget && (
         <ReviewModal

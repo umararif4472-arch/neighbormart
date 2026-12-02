@@ -9,11 +9,28 @@ import { Spinner } from '@/components/ui/Spinner'
 import { TrustBadge } from '@/components/ui/Trust'
 import { useApp } from '@/context/AppContext'
 import { useToast } from '@/context/ToastContext'
-import { adminApi, listingsApi, reviewsApi, safetyApi, usersApi } from '@/services'
+import {
+  adminApi,
+  listingsApi,
+  reviewsApi,
+  safetyApi,
+  serviceBookingsApi,
+  usersApi,
+} from '@/services'
 import { toErrorMessage } from '@/services/errors'
-import type { AdminStats, AuditEntry, Listing, ListingSection, Report, User } from '@/types'
+import type {
+  AdminStats,
+  AuditEntry,
+  Listing,
+  ListingSection,
+  Report,
+  ServiceBooking,
+  ServiceBookingStatus,
+  User,
+} from '@/types'
+import { SERVICE_TIME_WINDOWS } from '@/types'
 import { LISTING_SECTIONS } from '@/types'
-import { formatPrice } from '@/utils/money'
+import { formatMoney, formatPrice } from '@/utils/money'
 import { sectionAccent } from '@/utils/sectionAccent'
 import { buildTrustHistory, calculateTrustScore } from '@/utils/trustScore'
 import { cn } from '@/utils/cn'
@@ -28,13 +45,14 @@ import { cn } from '@/utils/cn'
  * (suspend/delete), Admins (add/remove, last admin protected), Audit.
  */
 
-type TabId = 'overview' | 'reports' | 'listings' | 'users' | 'admins' | 'audit'
+type TabId = 'overview' | 'reports' | 'listings' | 'users' | 'bookings' | 'admins' | 'audit'
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'overview', label: 'Overview' },
   { id: 'reports', label: 'Reports' },
   { id: 'listings', label: 'Listings' },
   { id: 'users', label: 'Users' },
+  { id: 'bookings', label: 'Service bookings' },
   { id: 'admins', label: 'Admins' },
   { id: 'audit', label: 'Audit log' },
 ]
@@ -109,6 +127,7 @@ export function AdminPage() {
       {tab === 'reports' && <ReportsTab actorId={user.id} />}
       {tab === 'listings' && <ListingsTab actorId={user.id} />}
       {tab === 'users' && <UsersTab actorId={user.id} />}
+      {tab === 'bookings' && <ServiceBookingsTab actorId={user.id} />}
       {tab === 'admins' && <AdminsTab actorId={user.id} />}
       {tab === 'audit' && <AuditTab actorId={user.id} />}
     </div>
@@ -955,6 +974,106 @@ function AuditTab({ actorId }: { actorId: string }) {
                 {entry.targetType} {entry.targetId} · {new Date(entry.createdAt).toLocaleString()}
               </span>
               <p className="mt-0.5 text-bark-light">{entry.detail}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </TabShell>
+  )
+}
+
+/* ---------------- Service bookings ---------------- */
+
+const BOOKING_STATUS_TONE: Record<
+  ServiceBookingStatus,
+  'warning' | 'terracotta' | 'success' | 'neutral'
+> = {
+  requested: 'warning',
+  confirmed: 'terracotta',
+  completed: 'success',
+  cancelled: 'neutral',
+}
+
+function ServiceBookingsTab({ actorId }: { actorId: string }) {
+  const toast = useToast()
+  const {
+    data: bookings,
+    error,
+    loading,
+    reload,
+  } = useAdminData<ServiceBooking[]>(() => serviceBookingsApi.getAllServiceBookings(actorId), [])
+  const [busy, setBusy] = useState<string | null>(null)
+
+  const setStatus = async (booking: ServiceBooking, status: ServiceBookingStatus) => {
+    if (status === 'requested' || status === booking.status) return
+    setBusy(booking.id)
+    try {
+      await serviceBookingsApi.setServiceBookingStatus(
+        actorId,
+        booking.id,
+        status as Exclude<ServiceBookingStatus, 'requested'>,
+      )
+      toast.push({ tone: 'success', title: `${booking.serviceName} → ${status}` })
+      reload()
+    } catch (e) {
+      toast.push({ tone: 'danger', title: 'Action failed', body: toErrorMessage(e) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const windowLabel = (value: ServiceBooking['timeWindow']) =>
+    SERVICE_TIME_WINDOWS.find((w) => w.value === value)?.label ?? value
+
+  return (
+    <TabShell loading={loading} error={error}>
+      {bookings && bookings.length === 0 && (
+        <EmptyState
+          emoji="🧰"
+          title="No service bookings yet"
+          message="Bookings for Sell It For Me and the inspections will appear here, newest first."
+        />
+      )}
+      {bookings && bookings.length > 0 && (
+        <ul className="flex list-none flex-col gap-2">
+          {bookings.map((booking) => (
+            <li
+              key={booking.id}
+              className="flex flex-wrap items-center gap-3 rounded-3xl border border-bark/10 bg-surface p-3"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-bark">{booking.serviceName}</p>
+                <p className="text-xs text-bark-light">
+                  {booking.uid} · {booking.area} · {booking.phone} · {booking.preferredDate} ·{' '}
+                  {windowLabel(booking.timeWindow)} ·{' '}
+                  {booking.pricePkr !== null
+                    ? formatMoney(booking.pricePkr, 'PKR')
+                    : '5% of sale price'}
+                </p>
+                {booking.listingRef && (
+                  <p className="truncate text-xs text-bark-light">Listing: {booking.listingRef}</p>
+                )}
+                {booking.notes && (
+                  <p className="text-xs text-bark-light">Notes: {booking.notes}</p>
+                )}
+              </div>
+              <Badge tone={BOOKING_STATUS_TONE[booking.status]}>{booking.status}</Badge>
+              <select
+                aria-label={`Set status for ${booking.serviceName} booking`}
+                value={booking.status}
+                disabled={busy === booking.id}
+                onChange={(e) =>
+                  void setStatus(booking, e.target.value as ServiceBookingStatus)
+                }
+                className="rounded-2xl border border-bark/15 bg-surface px-3 py-2.5 text-sm text-bark"
+              >
+                <option value="requested" disabled>
+                  Requested
+                </option>
+                <option value="confirmed">Confirmed</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
             </li>
           ))}
         </ul>

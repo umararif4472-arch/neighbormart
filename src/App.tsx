@@ -32,6 +32,9 @@ const ListItemPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 )
+const ServicesPage = lazy(() =>
+  import('@/features/services/ServicesPage').then((m) => ({ default: m.ServicesPage })),
+)
 const MessagesPage = lazy(() =>
   import('@/features/messages/MessagesPage').then((m) => ({ default: m.MessagesPage })),
 )
@@ -169,6 +172,14 @@ export default function App() {
             element={
               <ErrorBoundary>
                 <BrowsePage routeSection="arenas" />
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="services"
+            element={
+              <ErrorBoundary>
+                <ServicesPage />
               </ErrorBoundary>
             }
           />

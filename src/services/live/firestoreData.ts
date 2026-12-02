@@ -20,6 +20,7 @@ export const COLLECTIONS = {
   notifications: 'notifications',
   reports: 'reports',
   searchAlerts: 'searchAlerts',
+  serviceBookings: 'serviceBookings',
 } as const
 
 /** Recursively drop `undefined` values from plain objects/arrays. */

@@ -201,6 +201,29 @@ export function TagIcon(props: IconProps) {
   )
 }
 
+export function CarIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5 11 6.6 5.9A2 2 0 0 1 8.5 4.5h7a2 2 0 0 1 1.9 1.4L19 11" />
+      <path d="M3 17v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4" />
+      <path d="M3 17h18" />
+      <path d="M7 17v2M17 17v2" />
+      <circle cx="7.5" cy="14" r="0.5" />
+      <circle cx="16.5" cy="14" r="0.5" />
+    </svg>
+  )
+}
+
+export function ClipboardCheckIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="5" y="4" width="14" height="18" rx="2" />
+      <path d="M9 4a3 3 0 0 1 6 0" />
+      <path d="m9 14 2 2 4-4" />
+    </svg>
+  )
+}
+
 export function HandIcon(props: IconProps) {
   return (
     <svg {...base(props)}>

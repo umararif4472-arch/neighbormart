@@ -22,6 +22,7 @@ import * as mockMessages from './messages'
 import * as mockAdmin from './admin'
 import * as mockSafety from './safety'
 import * as mockSearchAlerts from './searchAlerts'
+import * as mockServiceBookings from './serviceBookings'
 import * as liveAuth from './live/auth'
 import * as liveUsers from './live/users'
 import * as liveListings from './live/listings'
@@ -32,6 +33,7 @@ import * as liveMessages from './live/messages'
 import * as liveAdmin from './live/admin'
 import * as liveSafety from './live/safety'
 import * as liveSearchAlerts from './live/searchAlerts'
+import * as liveServiceBookings from './live/serviceBookings'
 import { isFirebaseConfigured } from './firebase'
 
 export { isFirebaseConfigured } from './firebase'
@@ -68,6 +70,18 @@ export const adminApi: typeof mockAdmin = isFirebaseConfigured
 export const searchAlertsApi: typeof mockSearchAlerts = isFirebaseConfigured
   ? (liveSearchAlerts as unknown as typeof mockSearchAlerts)
   : mockSearchAlerts
+
+export const serviceBookingsApi: typeof mockServiceBookings = isFirebaseConfigured
+  ? (liveServiceBookings as unknown as typeof mockServiceBookings)
+  : mockServiceBookings
+
+export { SERVICES_CATALOG, getServiceById } from './servicesCatalog'
+export type { ServiceCatalogEntry, ServiceIconName } from './servicesCatalog'
+export {
+  validateServiceBookingInput,
+  firstServiceBookingError,
+} from './serviceBookingValidation'
+export type { ServiceBookingErrors } from './serviceBookingValidation'
 
 export { ApiError, isApiError, toErrorMessage } from './errors'
 export {
