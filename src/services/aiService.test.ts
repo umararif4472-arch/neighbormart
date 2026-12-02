@@ -26,6 +26,7 @@ vi.mock('firebase/ai', () => ({
 vi.mock('./firebase', () => ({
   isFirebaseConfigured: false,
   getFirebaseApp: vi.fn(() => ({})),
+  getFirebaseAppCheck: vi.fn(async () => null),
   getFirebaseAuth: vi.fn(() => ({ currentUser: null })),
   getDb: vi.fn(() => ({})),
   getFirebaseStorage: vi.fn(() => ({})),
@@ -33,6 +34,7 @@ vi.mock('./firebase', () => ({
 }))
 
 import { AiServiceError, analyzeListingPhoto, hashImageContent } from './aiService'
+import { getFirebaseAppCheck } from './firebase'
 
 function modelReplies(payload: unknown) {
   const text = typeof payload === 'string' ? payload : JSON.stringify(payload)
@@ -75,6 +77,9 @@ describe('analyzeListingPhoto', () => {
       suggestedPricePkr: 6500,
     })
     expect(generateContent).toHaveBeenCalledTimes(1)
+    // App Check is initialized before the first model call (no-op here —
+    // the mock returns null because no site key is configured).
+    expect(getFirebaseAppCheck).toHaveBeenCalled()
   })
 
   it('parses JSON wrapped in markdown code fences', async () => {

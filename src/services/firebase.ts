@@ -1,4 +1,5 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
+import type { AppCheck } from 'firebase/app-check'
 import { getAnalytics, isSupported, type Analytics } from 'firebase/analytics'
 import { getAuth, type Auth } from 'firebase/auth'
 import { getFirestore, type Firestore } from 'firebase/firestore/lite'
@@ -22,6 +23,7 @@ const firebaseConfig = {
   messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID as string | undefined,
   appId: import.meta.env.VITE_FIREBASE_APP_ID as string | undefined,
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID as string | undefined,
+  recaptchaV3SiteKey: import.meta.env.VITE_RECAPTCHA_V3_SITE_KEY as string | undefined,
 }
 
 export const isFirebaseConfigured = Boolean(
@@ -64,6 +66,39 @@ export function getDb(): Firestore {
 export function getFirebaseStorage(): FirebaseStorage {
   storage ??= getStorage(requireApp())
   return storage
+}
+
+let appCheck: AppCheck | null = null
+let appCheckInit: Promise<AppCheck | null> | null = null
+
+/**
+ * App Check (AI Logic prerequisite — Phase 1). Lazily initialized on
+ * first use and ONLY when a reCAPTCHA v3 site key is configured
+ * (`VITE_RECAPTCHA_V3_SITE_KEY` — public by design, from Firebase
+ * Console → App Check). The module is loaded dynamically, so the
+ * App Check SDK never weighs down the main bundle. Resolves to null in
+ * mock mode and everywhere App Check cannot run, so callers simply
+ * no-op. Never throws. Leave App Check enforcement OFF in the console
+ * until this key is set, or live AI calls will be rejected.
+ */
+export function getFirebaseAppCheck(): Promise<AppCheck | null> {
+  if (!isFirebaseConfigured || !firebaseConfig.recaptchaV3SiteKey) {
+    return Promise.resolve(null)
+  }
+  if (appCheck) return Promise.resolve(appCheck)
+  appCheckInit ??= (async () => {
+    try {
+      const { initializeAppCheck, ReCaptchaV3Provider } = await import('firebase/app-check')
+      appCheck = initializeAppCheck(requireApp(), {
+        provider: new ReCaptchaV3Provider(firebaseConfig.recaptchaV3SiteKey as string),
+        isTokenAutoRefreshEnabled: true,
+      })
+      return appCheck
+    } catch {
+      return null
+    }
+  })()
+  return appCheckInit
 }
 
 /**

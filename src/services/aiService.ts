@@ -3,7 +3,7 @@ import type { ListingSection } from '@/types'
 import { ITEM_CATEGORIES, LISTING_SECTIONS, PROPERTY_TYPES } from '@/types'
 import { AI_ANALYSIS_RATE_LIMIT, checkWindow, type WindowState } from '@/utils/rateLimit'
 import { sanitizeMultiline, sanitizeText } from '@/utils/sanitize'
-import { getFirebaseApp, getFirebaseAuth, isFirebaseConfigured } from './firebase'
+import { getFirebaseApp, getFirebaseAppCheck, getFirebaseAuth, isFirebaseConfigured } from './firebase'
 import { bumpAiAnalysisQuota } from './live/rateLimit'
 import { isApiError } from './errors'
 
@@ -305,6 +305,10 @@ let modelPromise: Promise<GenerativeModel> | null = null
 function getModel(): Promise<GenerativeModel> {
   modelPromise ??= (async () => {
     const { getAI, getGenerativeModel, GoogleAIBackend, Schema } = await import('firebase/ai')
+    // App Check first (no-op when no site key is configured): if the
+    // console enforces App Check for AI Logic, the token must be ready
+    // before the first model call or it will be rejected.
+    await getFirebaseAppCheck()
     const ai = getAI(getFirebaseApp(), { backend: new GoogleAIBackend() })
     return getGenerativeModel(ai, {
       model: AI_MODEL,
