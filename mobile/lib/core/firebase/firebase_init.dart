@@ -1,4 +1,3 @@
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 /// Firebase bootstrap (Phase 3), mirroring the web's
@@ -15,24 +14,25 @@ Future<bool> initFirebase() async {
   try {
     await Firebase.initializeApp();
     firebaseReady = true;
-    // App Check (AI features): the DEBUG provider is used for this
-    // TEST build — the Android app is not yet registered in App Check
-    // in the console, so AI calls may be rejected until the debug
-    // token printed on first run is registered there (App Check →
-    // Apps → Manage debug tokens). Failures surface as honest
-    // app-check errors from the AI service, never crashes, so
-    // activation itself is best-effort here.
+    // App Check is intentionally NOT activated in the app right now.
     //
-    // NOTE: firebase_app_check 0.5.2's activate() takes
-    // `providerAndroid:` with an AndroidAppCheckProvider (the old
-    // `androidProvider: AndroidProvider.debug` enum API is gone).
-    // Play Integrity (const AndroidPlayIntegrityProvider()) is the
-    // release path once the app is registered.
-    try {
-      await FirebaseAppCheck.instance.activate(
-        providerAndroid: const AndroidDebugProvider(),
-      );
-    } catch (_) {}
+    // History: this build previously activated firebase_app_check
+    // with the DEBUG provider. On a real device that token is not
+    // registered in the console, so the debug-token exchange fails,
+    // token retrieval throws, and every firebase_ai call died
+    // client-side with an "App verification failed" error — the app
+    // was blocking itself. Since 2026-12-02 the Firebase AI Logic API
+    // in the console is set to UNENFORCED (monitoring only), so AI
+    // calls go out with no App Check token and are accepted.
+    //
+    // App Check activation returns together with the Play Integrity
+    // registration of the Android app, which must land BEFORE Google
+    // re-enforces App Check for AI Logic on 21 Jan 2027. When that
+    // happens: add firebase_app_check back as a direct dependency,
+    // activate with the Play Integrity provider here, and only then
+    // ship. (The plugin is present transitively via firebase_ai, but
+    // without activation it never installs a provider or fetches a
+    // token, so AI calls simply go out tokenless.)
   } catch (_) {
     firebaseReady = false;
   }

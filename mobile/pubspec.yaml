@@ -1,7 +1,7 @@
 name: neighbor_mart
 description: "NeighborMart - local marketplace to borrow, rent, buy and sell near you"
 publish_to: 'none'
-version: 1.0.0+6
+version: 1.0.0+7
 
 environment:
   sdk: ^3.13.7
@@ -19,7 +19,12 @@ dependencies:
   firebase_auth: ^7.0.1
   cloud_firestore: ^7.1.0
   firebase_ai: ^5.2.0
-  firebase_app_check: ^0.5.2
+  # firebase_app_check is deliberately NOT a direct dependency and is
+  # never activated in the app (it is still present transitively via
+  # firebase_ai, but without activation no token is ever fetched).
+  # Activation returns with the Play Integrity registration, before
+  # Google re-enforces AI Logic App Check on 21 Jan 2027.
+  # See lib/core/firebase/firebase_init.dart.
   speech_to_text: ^7.5.0
   google_sign_in: ^7.2.0
   flutter_svg: ^2.2.3

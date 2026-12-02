@@ -19,12 +19,18 @@ class SpeechService {
   bool get isListening => _stt.isListening;
 
   static const permissionMessage =
-      'Microphone permission was denied. You can allow it in Settings — '
-      'or just type what you need.';
+      'Microphone permission is off — allow it in the app settings to '
+      'use voice, or just type what you need.';
+  static const unavailableMessage =
+      'Voice input is not available on this phone — it needs the '
+      "phone's speech service (the Google app). Typing works fully.";
   static const genericMessage =
       'Voice input ran into a problem — typing works just as well.';
 
-  /// Maps a raw recognizer error to the friendly copy the web uses.
+  /// Maps a raw recognizer error to specific, helpful copy:
+  /// permission problems point at the app settings, a missing speech
+  /// service says so honestly (no setting on our side can fix that),
+  /// and everything else falls back to the generic line.
   static String friendlyError(String raw) {
     final e = raw.toLowerCase();
     if (e.contains('error_permission') ||
@@ -32,6 +38,13 @@ class SpeechService {
         e.contains('not_allowed') ||
         e.contains('permission')) {
       return permissionMessage;
+    }
+    if (e.contains('not_available') ||
+        e.contains('not available') ||
+        e.contains('unavailable') ||
+        e.contains('no recognition') ||
+        e.contains('language_not_supported')) {
+      return unavailableMessage;
     }
     return genericMessage;
   }
@@ -48,7 +61,9 @@ class SpeechService {
         onError: (error) => onError(friendlyError(error.errorMsg)),
         onStatus: (_) {},
       );
-      if (!_initialized) onError(genericMessage);
+      // A false return is the plugin's "no speech recognition on
+      // this device" signal — say that, not a generic failure.
+      if (!_initialized) onError(unavailableMessage);
       return _initialized;
     } catch (_) {
       _initialized = false;
@@ -82,8 +97,12 @@ class SpeechService {
           localeId: localeId,
         ),
       );
-    } catch (_) {
-      _errorSink?.call(genericMessage);
+    } catch (e) {
+      // A listen() throw can still be a permission problem (the
+      // platform raises it as an exception, not an onError event) —
+      // route it through the same mapping instead of always landing
+      // on the generic line.
+      _errorSink?.call(friendlyError(e.toString()));
     }
   }
 
