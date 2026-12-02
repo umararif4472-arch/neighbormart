@@ -84,10 +84,8 @@ class HomeHighlights extends StatelessWidget {
               return _ServiceStripCard(
                 key: ValueKey('home-service-${entry.id}'),
                 entry: entry,
-                onTap: () => _push(
-                  context,
-                  ServicesScreen(initialServiceId: entry.id),
-                ),
+                onTap: () =>
+                    _push(context, ServicesScreen(initialServiceId: entry.id)),
               );
             },
           ),
@@ -137,9 +135,12 @@ class _HighlightsHeader extends StatelessWidget {
   }
 }
 
-/// The flagship AI entry: a full-width terracotta-tinted banner for
-/// the voice advisor, mirroring the icon-tile language of the
-/// Services cards (48dp tinted tile, title + one-line promise).
+/// The flagship AI entry: a full-width hero banner for the voice
+/// advisor — a rich terracotta → door-dark gradient band (the kit
+/// pair cream is AA-measured on: 4.93:1 on terracotta, 9.97:1 on
+/// door dark) with cream text, a cream voice medallion and an
+/// amber chevron, so it reads as the premium front door of the
+/// AI tools block in both themes instead of a washed-out tint.
 class _AdvisorBanner extends StatelessWidget {
   final VoidCallback onTap;
   const _AdvisorBanner({required this.onTap});
@@ -147,56 +148,73 @@ class _AdvisorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Card(
+    return Material(
       key: const ValueKey('home-ai-advisor'),
-      color: scheme.primary.withValues(alpha: 0.08),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      elevation: 3,
+      shadowColor: AppColors.doorDark.withValues(alpha: 0.4),
+      child: Ink(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppColors.terracottaDark, AppColors.doorDark],
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          splashColor: AppColors.cream.withValues(alpha: 0.16),
+          highlightColor: AppColors.cream.withValues(alpha: 0.08),
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(
+                    color: AppColors.cream,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.record_voice_over,
+                    size: 28,
+                    color: AppColors.terracottaDark,
+                  ),
                 ),
-                child: Icon(
-                  Icons.record_voice_over_outlined,
-                  color: scheme.primary,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'AI Shopping Assistant',
-                      style: theme.textTheme.titleMedium,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Tell it what you need — Urdu or English — and it finds the listing for you.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'AI Shopping Assistant',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: AppColors.cream,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
+                      const SizedBox(height: 2),
+                      Text(
+                        'Tell it what you need — Urdu or English — and it finds the listing for you.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: AppColors.cream,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-            ],
+                const SizedBox(width: AppSpacing.sm),
+                const Icon(Icons.chevron_right, color: AppColors.brandAmber),
+              ],
+            ),
           ),
         ),
       ),
@@ -273,7 +291,11 @@ class _AiTile extends StatelessWidget {
 class _ServiceStripCard extends StatelessWidget {
   final ServiceCatalogEntry entry;
   final VoidCallback onTap;
-  const _ServiceStripCard({super.key, required this.entry, required this.onTap});
+  const _ServiceStripCard({
+    super.key,
+    required this.entry,
+    required this.onTap,
+  });
 
   IconData get _icon => switch (entry.icon) {
     'camera' => Icons.photo_camera_outlined,
