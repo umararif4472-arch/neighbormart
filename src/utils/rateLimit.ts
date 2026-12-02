@@ -14,6 +14,12 @@ export const MESSAGE_RATE_LIMIT = { limit: 30, windowMs: 60 * 1000 } as const
  * capped well below that — 3 analyses per 24 hours.
  */
 export const AI_ANALYSIS_RATE_LIMIT = { limit: 3, windowMs: 24 * 60 * 60 * 1000 } as const
+/**
+ * AI smart search (Feature 2): parsing runs on Flash-Lite, whose free
+ * tier pool is much larger (~500 requests/day project-wide), so the
+ * per-user cap can be generous — 20 searches per 24 hours.
+ */
+export const AI_SEARCH_RATE_LIMIT = { limit: 20, windowMs: 24 * 60 * 60 * 1000 } as const
 
 export interface WindowState {
   windowStart: string | null

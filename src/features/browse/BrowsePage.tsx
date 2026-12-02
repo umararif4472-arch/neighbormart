@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import type { ListingSection } from '@/types'
+import { searchAlertsApi } from '@/services'
 import { LISTING_SECTIONS } from '@/types'
 import { SECTION_META } from '@/utils/categoryMeta'
 import { useApp } from '@/context/AppContext'
@@ -26,6 +27,7 @@ import {
 } from './FilterBar'
 import { SectionFilters } from './SectionFilters'
 import { ListingMap } from './ListingMap'
+import { SmartSearchBar, type SmartSearchOutcome } from './SmartSearchBar'
 
 /**
  * Section browse — one page serves /browse (items) and the Phase 5
@@ -55,6 +57,13 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
   }))
   const [sort, setSort] = useState<SortMode>('distance')
   const [view, setView] = useState<'list' | 'map'>('list')
+
+  // Smart search (Feature 2): an active outcome replaces the manual
+  // browse results until it is cleared — or until any manual filter is
+  // touched, which hands control straight back to the filters below.
+  const [smartOutcome, setSmartOutcome] = useState<SmartSearchOutcome | null>(null)
+  const [alertsRefreshKey, setAlertsRefreshKey] = useState(0)
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
   // Paged fetch (Workstream A): section, deal type and city are the
   // canonical query's server-side filters, so changing any of them
@@ -114,19 +123,25 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
   const sectionListings = listings
   const cities = useMemo(
     () =>
-      [...new Set([...listings.map((l) => l.location.city), ...(filters.city ? [filters.city] : [])])].sort(),
+      [
+        ...new Set([
+          ...listings.map((l) => l.location.city),
+          ...(filters.city ? [filters.city] : []),
+        ]),
+      ].sort(),
     [listings, filters.city],
   )
-  const areas = useMemo(
-    () => [...new Set(listings.map((l) => l.location.area))].sort(),
-    [listings],
-  )
+  const areas = useMemo(() => [...new Set(listings.map((l) => l.location.area))].sort(), [listings])
+
+  // What the grid/map actually renders: smart-search results while a
+  // smart outcome is active, the manual browse results otherwise.
+  const displayListings = smartOutcome ? smartOutcome.result.listings : visible
 
   // Owner profiles for exactly what's on screen (scoped, cached) —
   // never the whole users collection.
   const ownerIds = useMemo(
-    () => [...new Set(visible.map((l) => l.ownerId))],
-    [visible],
+    () => [...new Set(displayListings.map((l) => l.ownerId))],
+    [displayListings],
   )
   const { users: ownerUsers, usersById } = useUsersByIds(ownerIds)
   // Precompute owner tiers in one batch for the whole grid. Tiers are
@@ -134,9 +149,37 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
   // fetches); the full review history loads on the profile itself.
   const ownerTiers = useTrustTiers(ownerUsers)
 
-  const patchFilters = (patch: Partial<BrowseFilterState>) =>
+  const patchFilters = (patch: Partial<BrowseFilterState>) => {
+    setSmartOutcome(null)
     setFilters((prev) => ({ ...prev, ...patch }))
-  const resetFilters = () => setFilters(DEFAULT_BROWSE_FILTERS)
+  }
+  const resetFilters = () => {
+    setSmartOutcome(null)
+    setFilters(DEFAULT_BROWSE_FILTERS)
+  }
+
+  const handleSmartOutcome = (outcome: SmartSearchOutcome | null) => {
+    setSmartOutcome(outcome)
+    setSaveState('idle')
+  }
+
+  const wantedThing = smartOutcome?.filters.keywords[0] ?? smartOutcome?.filters.category ?? 'that'
+
+  const saveAlert = async () => {
+    if (!smartOutcome || !currentUser) return
+    setSaveState('saving')
+    try {
+      await searchAlertsApi.createSearchAlert(
+        currentUser.id,
+        smartOutcome.text,
+        smartOutcome.filters,
+      )
+      setSaveState('saved')
+      setAlertsRefreshKey((k) => k + 1)
+    } catch {
+      setSaveState('error')
+    }
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -198,6 +241,12 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
         </div>
       </header>
 
+      <SmartSearchBar
+        currentUserId={currentUser?.id ?? null}
+        onOutcome={handleSmartOutcome}
+        alertsRefreshKey={alertsRefreshKey}
+      />
+
       <FilterBar
         filters={filters}
         onPatch={patchFilters}
@@ -232,22 +281,57 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
           message={error}
           action={<Button onClick={reload}>Try again</Button>}
         />
+      ) : smartOutcome && smartOutcome.result.listings.length === 0 ? (
+        <div className="flex flex-col gap-2">
+          <EmptyState
+            emoji="🔍"
+            title={`No ${wantedThing} is listed nearby right now.`}
+            message="Listings come and go — save this search and run it again anytime from the Smart search panel above."
+            action={
+              currentUser ? (
+                <Button
+                  variant="secondary"
+                  loading={saveState === 'saving'}
+                  disabled={saveState === 'saved'}
+                  onClick={() => void saveAlert()}
+                >
+                  {saveState === 'saved' ? 'Saved alert' : 'Save this alert'}
+                </Button>
+              ) : (
+                <Link
+                  to="/signin"
+                  className="inline-flex h-10 items-center justify-center rounded-full border border-bark/15 bg-surface px-4 text-sm font-semibold text-bark shadow-sm transition-colors hover:border-terracotta-300 hover:text-terracotta-700 dark:hover:text-terracotta-300"
+                >
+                  Sign in to save an alert
+                </Link>
+              )
+            }
+          />
+          {saveState === 'error' && (
+            <p
+              role="alert"
+              className="text-center text-sm font-medium text-red-700 dark:text-red-300"
+            >
+              Could not save the alert — please try again.
+            </p>
+          )}
+        </div>
       ) : view === 'map' ? (
         <ListingMap
-          listings={visible}
+          listings={displayListings}
           usersById={usersById}
           origin={origin}
           radiusKm={filters.radiusKm}
           className="aspect-[4/3] max-h-[560px] w-full sm:aspect-[16/9]"
         />
-      ) : sectionCount === 0 ? (
+      ) : sectionCount === 0 && !smartOutcome ? (
         <EmptyState
           emoji="📦"
           title="Nothing listed nearby yet"
           message="The garage is empty — be the neighbor who fills it."
           action={<Button onClick={reload}>Refresh</Button>}
         />
-      ) : visible.length === 0 ? (
+      ) : visible.length === 0 && !smartOutcome ? (
         <EmptyState
           emoji="🔍"
           title={
@@ -266,7 +350,9 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
         <>
           <div className="flex items-center justify-between gap-2">
             <p aria-live="polite" className="text-xs font-medium text-bark-light">
-              Showing {visible.length} of {sectionCount} listings
+              {smartOutcome
+                ? `${displayListings.length} smart search result${displayListings.length === 1 ? '' : 's'}`
+                : `Showing ${visible.length} of ${sectionCount} listings`}
             </p>
             <label
               htmlFor="sort-by"
@@ -287,7 +373,7 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
             </label>
           </div>
           <ul className="grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {visible.map((listing) => (
+            {displayListings.map((listing) => (
               <li key={listing.id}>
                 <ListingCard
                   listing={listing}
@@ -298,7 +384,7 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
               </li>
             ))}
           </ul>
-          {hasMore && (
+          {hasMore && !smartOutcome && (
             <div className="flex flex-col items-center gap-2 pt-2">
               <Button variant="secondary" onClick={() => void loadMore()} loading={loadingMore}>
                 Load more listings

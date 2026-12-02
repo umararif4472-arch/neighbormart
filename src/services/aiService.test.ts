@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
  * aiService tests — firebase/ai is fully mocked, so no network or real
@@ -9,10 +9,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  */
 
 const generateContent = vi.hoisted(() => vi.fn())
+/** Every model id getGenerativeModel was asked for, in creation order. */
+const requestedModels = vi.hoisted(() => [] as string[])
 
 vi.mock('firebase/ai', () => ({
   getAI: vi.fn(() => ({})),
-  getGenerativeModel: vi.fn(() => ({ generateContent })),
+  getGenerativeModel: vi.fn((_ai: unknown, config: { model: string }) => {
+    requestedModels.push(config.model)
+    return { generateContent }
+  }),
   GoogleAIBackend: class GoogleAIBackend {},
   Schema: {
     object: vi.fn(() => ({})),
@@ -33,7 +38,15 @@ vi.mock('./firebase', () => ({
   getFirebaseAnalytics: vi.fn(async () => null),
 }))
 
-import { AiServiceError, analyzeListingPhoto, hashImageContent } from './aiService'
+import {
+  AI_TEXT_MODEL,
+  AiServiceError,
+  analyzeListingPhoto,
+  hashImageContent,
+  mapAiError,
+  parseSearchRequest,
+  setAiTimingForTests,
+} from './aiService'
 import { getFirebaseAppCheck } from './firebase'
 
 function modelReplies(payload: unknown) {
@@ -56,7 +69,10 @@ let imageSeq = 0
 /** A distinct fake image per call so the result cache never collides. */
 function freshImage() {
   imageSeq += 1
-  return { imageBase64: `fake-base64-image-${imageSeq}-${'x'.repeat(imageSeq * 977)}`, mimeType: 'image/jpeg' }
+  return {
+    imageBase64: `fake-base64-image-${imageSeq}-${'x'.repeat(imageSeq * 977)}`,
+    mimeType: 'image/jpeg',
+  }
 }
 
 beforeEach(() => {
@@ -153,11 +169,232 @@ describe('analyzeListingPhoto', () => {
   })
 
   it('wraps model failures in a friendly AiServiceError', async () => {
-    generateContent.mockRejectedValue(new Error('503 upstream exploded'))
+    // A non-overload failure: no retry, generic friendly mapping.
+    // (503s are overload-class now — covered by the resilience tests.)
+    generateContent.mockRejectedValue(new Error('400 invalid argument'))
     await expect(analyzeListingPhoto(freshImage(), 'user-failure')).rejects.toMatchObject({
       name: 'AiServiceError',
       code: 'unavailable',
     })
+    expect(generateContent).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('analyzeListingPhoto resilience (overload retry + Lite fallback)', () => {
+  let restoreTiming: () => void
+  beforeEach(() => {
+    restoreTiming = setAiTimingForTests({ retryDelayMs: 1 })
+  })
+  afterEach(() => {
+    restoreTiming()
+  })
+
+  const overloadError = () =>
+    new Error('503 Service Unavailable: This model is currently experiencing high demand.')
+
+  it('retries once on an overload failure and returns the result, cap charged once', async () => {
+    generateContent.mockImplementationOnce(() => Promise.reject(overloadError()))
+    modelReplies(VALID)
+    const user = 'user-retry'
+    const suggestion = await analyzeListingPhoto(freshImage(), user)
+    expect(suggestion.title).toBe(VALID.title)
+    expect(generateContent).toHaveBeenCalledTimes(2)
+
+    // The cap was consumed ONCE for that tap despite two model calls:
+    // two more taps fit the daily 3, the fourth is refused.
+    await analyzeListingPhoto(freshImage(), user)
+    await analyzeListingPhoto(freshImage(), user)
+    await expect(analyzeListingPhoto(freshImage(), user)).rejects.toMatchObject({
+      code: 'rate-limited',
+    })
+  })
+
+  it('falls back to Flash-Lite after two overload failures on Flash', async () => {
+    generateContent.mockImplementationOnce(() => Promise.reject(overloadError()))
+    generateContent.mockImplementationOnce(() => Promise.reject(overloadError()))
+    modelReplies(VALID)
+    const suggestion = await analyzeListingPhoto(freshImage(), 'user-fallback')
+    expect(suggestion.title).toBe(VALID.title)
+    expect(generateContent).toHaveBeenCalledTimes(3)
+    // The third attempt created the Flash-Lite model.
+    expect(requestedModels).toContain(AI_TEXT_MODEL)
+  })
+
+  it('does NOT retry or fall back on an App Check failure', async () => {
+    generateContent.mockRejectedValue(
+      Object.assign(new Error('Forbidden: App Check token invalid'), { status: 403 }),
+    )
+    await expect(analyzeListingPhoto(freshImage(), 'user-appcheck')).rejects.toMatchObject({
+      name: 'AiServiceError',
+      code: 'app-check',
+    })
+    await expect(analyzeListingPhoto(freshImage(), 'user-appcheck')).rejects.toThrow(
+      /Browser verification failed/,
+    )
+    expect(generateContent).toHaveBeenCalledTimes(2) // one per tap, never retried
+  })
+
+  it('surfaces the overload message when every attempt is overloaded', async () => {
+    generateContent.mockRejectedValue(overloadError())
+    await expect(analyzeListingPhoto(freshImage(), 'user-overloaded')).rejects.toMatchObject({
+      name: 'AiServiceError',
+      code: 'overloaded',
+    })
+    await expect(analyzeListingPhoto(freshImage(), 'user-overloaded')).rejects.toThrow(
+      /overloaded right now/,
+    )
+    // Flash + Flash retry + Lite fallback = 3 attempts per tap.
+    expect(generateContent).toHaveBeenCalledTimes(6)
+  })
+})
+
+describe('parseSearchRequest', () => {
+  const SEARCH_REPLY = {
+    section: 'items',
+    category: 'Tools',
+    dealType: 'borrow',
+    maxBudgetPkr: 2000,
+    keywords: ['drill', 'wall'],
+  }
+
+  it('maps a well-formed reply to validated filters', async () => {
+    modelReplies(SEARCH_REPLY)
+    const filters = await parseSearchRequest(
+      'I need a drill to borrow under Rs 2,000',
+      'search-valid',
+    )
+    expect(filters).toEqual({
+      section: 'items',
+      category: 'Tools',
+      dealType: 'borrow',
+      maxBudgetPkr: 2000,
+      keywords: ['drill', 'wall'],
+    })
+    expect(generateContent).toHaveBeenCalledTimes(1)
+  })
+
+  it('coerces invalid enums and junk values to null / cleaned keywords', async () => {
+    modelReplies({
+      section: 'moon',
+      category: 'Rocket parts',
+      dealType: 'steal',
+      maxBudgetPkr: -50,
+      keywords: ['drill', '', 42, 'drill', 'x'.repeat(60)],
+    })
+    const filters = await parseSearchRequest('anything', 'search-coerce')
+    expect(filters.section).toBeNull()
+    expect(filters.category).toBeNull()
+    expect(filters.dealType).toBeNull()
+    expect(filters.maxBudgetPkr).toBeNull()
+    expect(filters.keywords).toEqual(['drill', 'x'.repeat(24)])
+  })
+
+  it('drops a category that does not belong to the parsed section', async () => {
+    modelReplies({ section: 'items', category: 'house', keywords: [] })
+    const filters = await parseSearchRequest('a house', 'search-category')
+    expect(filters.section).toBe('items')
+    expect(filters.category).toBeNull()
+  })
+
+  it('throws a friendly AiServiceError for malformed JSON', async () => {
+    modelReplies('I cannot parse that, sorry!')
+    await expect(parseSearchRequest('a drill', 'search-malformed')).rejects.toMatchObject({
+      name: 'AiServiceError',
+      code: 'invalid-response',
+    })
+  })
+
+  it('enforces the 20/day search cap BEFORE any model call once exhausted', async () => {
+    modelReplies(SEARCH_REPLY)
+    const user = 'search-capped'
+    for (let i = 0; i < 20; i++) {
+      await parseSearchRequest('a drill to borrow', user)
+    }
+    expect(generateContent).toHaveBeenCalledTimes(20)
+    await expect(parseSearchRequest('a drill to borrow', user)).rejects.toMatchObject({
+      name: 'AiServiceError',
+      code: 'rate-limited',
+    })
+    await expect(parseSearchRequest('a drill to borrow', user)).rejects.toThrow(
+      /20 free AI searches/,
+    )
+    expect(generateContent).toHaveBeenCalledTimes(20)
+  })
+
+  it('runs uncapped when signed out (no userId, mock mode)', async () => {
+    modelReplies(SEARCH_REPLY)
+    for (let i = 0; i < 3; i++) {
+      const filters = await parseSearchRequest('a drill to borrow')
+      expect(filters.dealType).toBe('borrow')
+    }
+    expect(generateContent).toHaveBeenCalledTimes(3)
+  })
+
+  it('maps a quota 429 to the quota message (after the Lite retry)', async () => {
+    generateContent.mockRejectedValue(
+      Object.assign(new Error('Quota exceeded for metric: generate_content'), { status: 429 }),
+    )
+    await expect(parseSearchRequest('a drill', 'search-quota')).rejects.toMatchObject({
+      name: 'AiServiceError',
+      code: 'rate-limited',
+    })
+    await expect(parseSearchRequest('a drill', 'search-quota')).rejects.toThrow(
+      /free AI quota for today is finished/,
+    )
+  })
+
+  it('times out a hung model call and reports overload', async () => {
+    const restore = setAiTimingForTests({ timeoutMs: 30, retryDelayMs: 1 })
+    try {
+      generateContent.mockImplementation(() => new Promise(() => {}))
+      await expect(parseSearchRequest('a drill', 'search-timeout')).rejects.toMatchObject({
+        name: 'AiServiceError',
+        code: 'overloaded',
+      })
+      // Two Lite attempts, each cut off by the timeout.
+      expect(generateContent).toHaveBeenCalledTimes(2)
+    } finally {
+      restore()
+    }
+  })
+})
+
+describe('mapAiError', () => {
+  it('maps App Check / 403 failures to the browser-verification message', () => {
+    const mapped = mapAiError(
+      Object.assign(new Error('Forbidden'), { status: 403, code: 'app-check' }),
+    )
+    expect(mapped.code).toBe('app-check')
+    expect(mapped.message).toMatch(/Browser verification failed/)
+  })
+
+  it('maps quota exhaustion to the quota message', () => {
+    const mapped = mapAiError(new Error('429 RESOURCE_EXHAUSTED: Quota exceeded'))
+    expect(mapped.code).toBe('rate-limited')
+    expect(mapped.message).toMatch(/free AI quota for today is finished/)
+  })
+
+  it('maps overload / 503 to the overload message', () => {
+    const mapped = mapAiError(new Error('503 UNAVAILABLE: high demand, overloaded prefill queue'))
+    expect(mapped.code).toBe('overloaded')
+    expect(mapped.message).toMatch(/overloaded right now/)
+  })
+
+  it('maps a missing model to the unavailable message', () => {
+    const mapped = mapAiError(new Error('404 Not Found: model gemini-nope was not found'))
+    expect(mapped.code).toBe('unavailable')
+    expect(mapped.message).toMatch(/AI search is unavailable right now/)
+  })
+
+  it('falls back to the generic friendly message for anything else', () => {
+    const mapped = mapAiError(new Error('something unexpected exploded'))
+    expect(mapped.code).toBe('unavailable')
+    expect(mapped.message).toMatch(/not available right now/)
+  })
+
+  it('passes AiServiceErrors through untouched', () => {
+    const original = new AiServiceError('invalid-response', 'keep me')
+    expect(mapAiError(original)).toBe(original)
   })
 })
 

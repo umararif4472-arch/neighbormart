@@ -378,6 +378,22 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // --- Saved search alerts (Feature 2) --------------------------------------
+    // A signed-in user saves a smart-search request so the app can show
+    // it back to them later. (No notification is sent — there is no
+    // sender backend in this release.) Docs are owner-private: create,
+    // read and delete only your own; alerts are immutable, so updates
+    // are denied (delete and re-save instead).
+    match /searchAlerts/{alertId} {
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'text', 'filters', 'createdAt', 'active'])
+        && request.resource.data.text is string
+        && request.resource.data.active is bool;
+      allow update: if false;
+    }
+
     // --- Rate-limit counters (Phase 8) ---------------------------------------
     // Phase 9 audit log: admins read it; admins append entries about
     // their own actions; nobody can edit or delete history.
@@ -392,16 +408,18 @@ service cloud.firestore {
     match /rateLimits/{uid} {
       allow read: if isUser(uid);
       // Owner-only; counts may rise by at most 1 per write or reset to
-      // 1 when a window rolls over. Only the eight counter fields exist
-      // (listings, messages, and the AI-analysis daily cap).
+      // 1 when a window rolls over. Only the ten counter fields exist
+      // (listings, messages, and the two AI daily caps).
       allow create, update: if isUser(uid)
         && request.resource.data.keys().hasOnly([
           'listingsCount', 'listingsWindowStartTs', 'lastListingId',
           'messagesCount', 'messagesWindowStartTs', 'lastMessageId',
-          'aiAnalysisCount', 'aiAnalysisWindowStartTs'])
+          'aiAnalysisCount', 'aiAnalysisWindowStartTs',
+          'aiSearchCount', 'aiSearchWindowStartTs'])
         && request.resource.data.get('listingsCount', 0) is int
         && request.resource.data.get('messagesCount', 0) is int
         && request.resource.data.get('aiAnalysisCount', 0) is int
+        && request.resource.data.get('aiSearchCount', 0) is int
         && (resource == null
           || ((request.resource.data.get('listingsCount', 0) == resource.data.get('listingsCount', 0)
               || request.resource.data.get('listingsCount', 0) == resource.data.get('listingsCount', 0) + 1
@@ -411,7 +429,10 @@ service cloud.firestore {
               || request.resource.data.get('messagesCount', 0) == 1)
             && (request.resource.data.get('aiAnalysisCount', 0) == resource.data.get('aiAnalysisCount', 0)
               || request.resource.data.get('aiAnalysisCount', 0) == resource.data.get('aiAnalysisCount', 0) + 1
-              || request.resource.data.get('aiAnalysisCount', 0) == 1)));
+              || request.resource.data.get('aiAnalysisCount', 0) == 1)
+            && (request.resource.data.get('aiSearchCount', 0) == resource.data.get('aiSearchCount', 0)
+              || request.resource.data.get('aiSearchCount', 0) == resource.data.get('aiSearchCount', 0) + 1
+              || request.resource.data.get('aiSearchCount', 0) == 1)));
       allow delete: if false;
     }
   }

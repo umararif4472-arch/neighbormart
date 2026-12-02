@@ -21,6 +21,7 @@ import * as mockNotifications from './notifications'
 import * as mockMessages from './messages'
 import * as mockAdmin from './admin'
 import * as mockSafety from './safety'
+import * as mockSearchAlerts from './searchAlerts'
 import * as liveAuth from './live/auth'
 import * as liveUsers from './live/users'
 import * as liveListings from './live/listings'
@@ -30,6 +31,7 @@ import * as liveNotifications from './live/notifications'
 import * as liveMessages from './live/messages'
 import * as liveAdmin from './live/admin'
 import * as liveSafety from './live/safety'
+import * as liveSearchAlerts from './live/searchAlerts'
 import { isFirebaseConfigured } from './firebase'
 
 export { isFirebaseConfigured } from './firebase'
@@ -63,14 +65,21 @@ export const adminApi: typeof mockAdmin = isFirebaseConfigured
   ? (liveAdmin as unknown as typeof mockAdmin)
   : mockAdmin
 
+export const searchAlertsApi: typeof mockSearchAlerts = isFirebaseConfigured
+  ? (liveSearchAlerts as unknown as typeof mockSearchAlerts)
+  : mockSearchAlerts
+
 export { ApiError, isApiError, toErrorMessage } from './errors'
 export {
   AiServiceError,
   isAiServiceError,
   analyzeListingPhoto,
+  parseSearchRequest,
   photoUrlToInlineImage,
 } from './aiService'
-export type { AiListingSuggestion, AiCondition } from './aiService'
+export type { AiListingSuggestion, AiCondition, AiSearchFilters } from './aiService'
+export { runSmartSearch } from './smartSearch'
+export type { SmartSearchResult } from './smartSearch'
 export type { BrowseListingsQuery, ListingsCursor, ListingsPage } from './pagination'
 export { LISTINGS_PAGE_SIZE } from './pagination'
 export type { CreateRequestInput, ReportIssueInput, RequestMutationResult } from './requests'

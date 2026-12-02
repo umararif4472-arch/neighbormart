@@ -6,6 +6,7 @@ import type {
   Listing,
   Message,
   Review,
+  SearchAlert,
   User,
 } from '@/types'
 import { ApiError } from './errors'
@@ -37,6 +38,8 @@ interface Database {
   reports: Report[]
   /** Phase 9: every admin action, for the audit log. */
   audit: AuditEntry[]
+  /** Feature 2: saved smart-search alerts (stored only — never sent). */
+  searchAlerts: SearchAlert[]
 }
 
 function createDatabase(): Database {
@@ -50,6 +53,7 @@ function createDatabase(): Database {
     messages: seedMessages(),
     reports: [],
     audit: [],
+    searchAlerts: [],
   }
 }
 

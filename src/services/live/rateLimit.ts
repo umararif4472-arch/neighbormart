@@ -3,6 +3,7 @@ import { getDb } from '../firebase'
 import { ApiError } from '../errors'
 import {
   AI_ANALYSIS_RATE_LIMIT,
+  AI_SEARCH_RATE_LIMIT,
   checkWindow,
   LISTING_RATE_LIMIT,
   MESSAGE_RATE_LIMIT,
@@ -28,6 +29,8 @@ interface CounterDoc {
   lastMessageId?: string
   aiAnalysisCount?: number
   aiAnalysisWindowStartTs?: Timestamp
+  aiSearchCount?: number
+  aiSearchWindowStartTs?: Timestamp
 }
 
 function toWindowState(count?: number, start?: Timestamp): WindowState {
@@ -117,6 +120,41 @@ export async function bumpAiAnalysisQuota(uid: string): Promise<void> {
     {
       aiAnalysisCount: decision.count,
       aiAnalysisWindowStartTs: Timestamp.fromDate(new Date(decision.windowStart!)),
+    },
+    { merge: true },
+  )
+}
+
+/**
+ * AI smart-search quota (Feature 2). Same shape as the photo-analysis
+ * cap: a plain per-user daily counter on the shared rateLimits/{uid}
+ * doc, bounded by the rules (rise by 1 or reset only). Parsing runs on
+ * Flash-Lite (~500 free calls/day project-wide), hence the higher cap.
+ * Throws ApiError('rate-limited') when the window is exhausted.
+ */
+export async function bumpAiSearchQuota(uid: string): Promise<void> {
+  const db = getDb()
+  const ref = doc(db, 'rateLimits', uid)
+  const snap = await getDoc(ref)
+  const data = (snap.exists() ? snap.data() : {}) as CounterDoc
+  const nowIso = new Date().toISOString()
+  const decision = checkWindow(
+    toWindowState(data.aiSearchCount, data.aiSearchWindowStartTs),
+    nowIso,
+    AI_SEARCH_RATE_LIMIT.limit,
+    AI_SEARCH_RATE_LIMIT.windowMs,
+  )
+  if (!decision.allowed) {
+    throw new ApiError(
+      'rate-limited',
+      'You have used your 20 free AI searches for today — try again tomorrow, or use the normal filters.',
+    )
+  }
+  await setDoc(
+    ref,
+    {
+      aiSearchCount: decision.count,
+      aiSearchWindowStartTs: Timestamp.fromDate(new Date(decision.windowStart!)),
     },
     { merge: true },
   )
