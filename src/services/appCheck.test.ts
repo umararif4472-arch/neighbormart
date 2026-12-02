@@ -8,9 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  */
 
 const initializeAppCheck = vi.hoisted(() => vi.fn(() => ({ __appCheck: true })))
-const ReCaptchaV3Provider = vi.hoisted(() => vi.fn())
+const ReCaptchaEnterpriseProvider = vi.hoisted(() => vi.fn())
 
-vi.mock('firebase/app-check', () => ({ initializeAppCheck, ReCaptchaV3Provider }))
+vi.mock('firebase/app-check', () => ({ initializeAppCheck, ReCaptchaEnterpriseProvider }))
 
 function stubFirebaseConfig() {
   vi.stubEnv('VITE_FIREBASE_API_KEY', 'fake-api-key')
@@ -21,7 +21,7 @@ function stubFirebaseConfig() {
 beforeEach(() => {
   vi.resetModules()
   initializeAppCheck.mockClear()
-  ReCaptchaV3Provider.mockClear()
+  ReCaptchaEnterpriseProvider.mockClear()
 })
 
 afterEach(() => {
@@ -29,15 +29,15 @@ afterEach(() => {
 })
 
 describe('getFirebaseAppCheck', () => {
-  it('initializes App Check with the reCAPTCHA v3 key when configured', async () => {
+  it('initializes App Check with the reCAPTCHA Enterprise key when configured', async () => {
     stubFirebaseConfig()
-    vi.stubEnv('VITE_RECAPTCHA_V3_SITE_KEY', 'test-site-key')
+    vi.stubEnv('VITE_RECAPTCHA_SITE_KEY', 'test-site-key')
 
     const { getFirebaseAppCheck } = await import('./firebase')
     const appCheck = await getFirebaseAppCheck()
 
     expect(appCheck).toEqual({ __appCheck: true })
-    expect(ReCaptchaV3Provider).toHaveBeenCalledWith('test-site-key')
+    expect(ReCaptchaEnterpriseProvider).toHaveBeenCalledWith('test-site-key')
     expect(initializeAppCheck).toHaveBeenCalledTimes(1)
     expect(initializeAppCheck).toHaveBeenCalledWith(
       expect.anything(),
@@ -59,7 +59,7 @@ describe('getFirebaseAppCheck', () => {
   })
 
   it('returns null when Firebase itself is not configured', async () => {
-    vi.stubEnv('VITE_RECAPTCHA_V3_SITE_KEY', 'test-site-key')
+    vi.stubEnv('VITE_RECAPTCHA_SITE_KEY', 'test-site-key')
 
     const { getFirebaseAppCheck } = await import('./firebase')
     await expect(getFirebaseAppCheck()).resolves.toBeNull()
