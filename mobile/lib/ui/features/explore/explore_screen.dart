@@ -15,6 +15,7 @@ import '../messages/messages_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../profile/user_profile_screen.dart';
 import 'explore_filters.dart';
+import 'home_highlights.dart';
 import 'item_map_view.dart';
 import 'listing_section_view.dart';
 
@@ -436,6 +437,14 @@ class _ExploreScreenState extends State<ExploreScreen>
                               // padding and the load-more footer are
                               // unchanged.
                               final rows = <Object>[
+                                // Home highlights (AI tools +
+                                // services) lead the feed in its
+                                // default state only — an active
+                                // search or filter means the user is
+                                // hunting listings, so the results
+                                // stay clean.
+                                if (_query.isEmpty && _filter.activeCount == 0)
+                                  const _HighlightsRow(),
                                 for (final entry in grouped.entries) ...[
                                   entry,
                                   ...entry.value,
@@ -470,6 +479,14 @@ class _ExploreScreenState extends State<ExploreScreen>
                                   itemCount: rows.length,
                                   itemBuilder: (context, index) {
                                     final row = rows[index];
+                                    if (row is _HighlightsRow) {
+                                      return const Padding(
+                                        padding: EdgeInsets.only(
+                                          bottom: AppSpacing.sm,
+                                        ),
+                                        child: HomeHighlights(),
+                                      );
+                                    }
                                     if (row is MapEntry<String, List<Item>>) {
                                       return _CategorySectionHeader(
                                         category: row.key,
@@ -527,6 +544,13 @@ class _ExploreScreenState extends State<ExploreScreen>
 /// flattened lazy row list in [ExploreScreen].
 class _LoadMoreRow {
   const _LoadMoreRow();
+}
+
+/// Marker row for the Home highlights block (AI tools + services)
+/// at the top of the Explore feed, same flattened-row pattern as
+/// [_LoadMoreRow].
+class _HighlightsRow {
+  const _HighlightsRow();
 }
 
 /// Section header for one category group on Explore — the "separate

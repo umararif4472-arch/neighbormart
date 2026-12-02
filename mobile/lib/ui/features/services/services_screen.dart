@@ -20,7 +20,13 @@ import '../ai_session.dart';
 class ServicesScreen extends StatefulWidget {
   final ServiceBookingsService? bookingsService;
 
-  const ServicesScreen({super.key, this.bookingsService});
+  /// A catalog service to open pre-selected (e.g. its card was
+  /// tapped on Home): as soon as the screen loads, that service's
+  /// booking form opens — the same form, through the same code
+  /// path, as tapping its own Book button below.
+  final String? initialServiceId;
+
+  const ServicesScreen({super.key, this.bookingsService, this.initialServiceId});
 
   @override
   State<ServicesScreen> createState() => _ServicesScreenState();
@@ -37,7 +43,15 @@ class _ServicesScreenState extends State<ServicesScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _loadMine());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadMine();
+      final entry = widget.initialServiceId == null
+          ? null
+          : serviceById(widget.initialServiceId!);
+      if (entry != null && mounted) {
+        _openBooking(context, entry, aiUserId(context.read<AppState>()));
+      }
+    });
   }
 
   Future<void> _loadMine() async {

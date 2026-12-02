@@ -1,7 +1,7 @@
 name: neighbor_mart
 description: "NeighborMart - local marketplace to borrow, rent, buy and sell near you"
 publish_to: 'none'
-version: 1.0.0+4
+version: 1.0.0+5
 
 environment:
   sdk: ^3.13.7

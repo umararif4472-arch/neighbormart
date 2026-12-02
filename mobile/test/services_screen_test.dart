@@ -48,12 +48,15 @@ class FakeBookingsService extends ServiceBookingsService {
 }
 
 void main() {
-  Widget harness(ServiceBookingsService service) {
+  Widget harness(ServiceBookingsService service, {String? initialServiceId}) {
     return ChangeNotifierProvider<AppState>.value(
       value: AppState(),
       child: MaterialApp(
         theme: buildAppTheme(),
-        home: ServicesScreen(bookingsService: service),
+        home: ServicesScreen(
+          bookingsService: service,
+          initialServiceId: initialServiceId,
+        ),
       ),
     );
   }
@@ -143,6 +146,22 @@ void main() {
     expect(find.text('Pick the day that suits you.'), findsWidgets);
     // Nothing was submitted — the form is still open.
     expect(find.byType(BookingFormScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('initialServiceId opens that service\'s booking form', (
+    tester,
+  ) async {
+    useSize(tester);
+    await tester.pumpWidget(
+      harness(FakeBookingsService(), initialServiceId: 'car-inspection'),
+    );
+    await tester.pumpAndSettle();
+    // The booking form for the preselected service is already open,
+    // without anyone tapping its Book button.
+    expect(find.byType(BookingFormScreen), findsOneWidget);
+    expect(find.text('Car Inspection'), findsWidgets);
+    expect(find.text('Send booking request'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
