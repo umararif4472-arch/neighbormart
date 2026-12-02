@@ -296,6 +296,7 @@ export function AdvisorPanel({ currentUserId, onAlertSaved }: AdvisorPanelProps)
         </label>
         <textarea
           id="advisor-input"
+          dir="auto"
           value={text}
           onChange={(e) => setText(e.target.value)}
           rows={2}
@@ -351,6 +352,7 @@ export function AdvisorPanel({ currentUserId, onAlertSaved }: AdvisorPanelProps)
       {followUp && !busy && (
         <div
           role="status"
+          dir={language === 'ur' ? 'rtl' : undefined}
           className="rounded-2xl border border-terracotta-600/30 bg-surface px-4 py-3 text-sm font-medium text-bark"
         >
           {followUp}
@@ -398,7 +400,10 @@ export function AdvisorPanel({ currentUserId, onAlertSaved }: AdvisorPanelProps)
       {outcome && !busy && (
         <div className="flex flex-col gap-3">
           {outcome.scenario === 'C' ? (
-            <div className="flex flex-col items-start gap-2 rounded-2xl bg-surface px-4 py-4 shadow-sm">
+            <div
+              dir={language === 'ur' ? 'rtl' : undefined}
+              className="flex flex-col items-start gap-2 rounded-2xl bg-surface px-4 py-4 shadow-sm"
+            >
               <p className="text-sm font-semibold text-bark">{copy.noneTitle}</p>
               <p className="text-sm text-bark-light">
                 {outcome.limitingFactor === 'budget'
@@ -435,11 +440,18 @@ export function AdvisorPanel({ currentUserId, onAlertSaved }: AdvisorPanelProps)
             </div>
           ) : (
             <>
-              <p role="status" className="text-sm font-medium text-bark">
+              <p
+                role="status"
+                dir={language === 'ur' ? 'rtl' : undefined}
+                className="text-sm font-medium text-bark"
+              >
                 {outcome.scenario === 'A' ? copy.foundStrong : copy.foundClose}
               </p>
               {outcome.scenario === 'B' && outcome.compromises.length > 0 && (
-                <ul className="flex list-none flex-col gap-1 rounded-2xl bg-surface px-4 py-3 text-xs text-bark-light shadow-sm">
+                <ul
+                  dir={language === 'ur' ? 'rtl' : undefined}
+                  className="flex list-none flex-col gap-1 rounded-2xl bg-surface px-4 py-3 text-xs text-bark-light shadow-sm"
+                >
                   {outcome.compromises.map((note) => (
                     <li key={note}>• {note}</li>
                   ))}
@@ -458,7 +470,9 @@ export function AdvisorPanel({ currentUserId, onAlertSaved }: AdvisorPanelProps)
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-bark-light">{copy.refineHint}</p>
+              <p dir={language === 'ur' ? 'rtl' : undefined} className="text-xs text-bark-light">
+                {copy.refineHint}
+              </p>
             </>
           )}
         </div>

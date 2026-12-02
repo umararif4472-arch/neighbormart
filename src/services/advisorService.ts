@@ -322,6 +322,7 @@ const USED_OK_RE = /used bhi|used ok|used chalega|used chalegi|second ?hand bhi/
 const ADVISOR_PROMPT = [
   'You are the Smart Product Advisor for NeighborMart, a local borrow/rent/sell marketplace in Lahore, Pakistan.',
   'A user explains what they need in Urdu, Roman Urdu, English, or a mix. Reply with JSON only, matching the requested schema. Omit fields you cannot tell.',
+  'The message is often a SPEECH transcript: expect noisy Roman Urdu spelling ("chahye", "bajet", "gadi", "motar cycle"), Urdu-English mixing, and missing punctuation — interpret generously and normalize the meaning, not the spelling.',
   'Fields:',
   '- section: exactly one of items, vehicles, properties, arenas — only when clear.',
   '- category: for "items" a product word or an items category; for "vehicles" the make/model words (e.g. "Honda CD 70"); for "properties" the property type; for "arenas" the sport.',
