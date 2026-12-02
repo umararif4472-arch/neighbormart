@@ -94,6 +94,26 @@ export {
 export type { AiListingSuggestion, AiCondition, AiSearchFilters } from './aiService'
 export { runSmartSearch } from './smartSearch'
 export type { SmartSearchResult } from './smartSearch'
+export {
+  normalizeBudgetExpression,
+  detectAdvisorLanguage,
+  validateAdvisorRequirements,
+  mergeAdvisorRequirements,
+  advisorMissing,
+  parseAdvisorRequest,
+  advisorFiltersFromRequirements,
+  scoreAdvisorListing,
+  rankAdvisorResults,
+  runAdvisorSearch,
+} from './advisorService'
+export type {
+  AdvisorLanguage,
+  AdvisorRequirements,
+  AdvisorParseResult,
+  AdvisorRecommendation,
+  AdvisorOutcome,
+  AdvisorScenario,
+} from './advisorService'
 export type { BrowseListingsQuery, ListingsCursor, ListingsPage } from './pagination'
 export { LISTINGS_PAGE_SIZE } from './pagination'
 export type { CreateRequestInput, ReportIssueInput, RequestMutationResult } from './requests'

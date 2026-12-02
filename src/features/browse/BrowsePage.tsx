@@ -28,6 +28,7 @@ import {
 import { SectionFilters } from './SectionFilters'
 import { ListingMap } from './ListingMap'
 import { SmartSearchBar, type SmartSearchOutcome } from './SmartSearchBar'
+import { AdvisorPanel } from './AdvisorPanel'
 
 /**
  * Section browse — one page serves /browse (items) and the Phase 5
@@ -240,6 +241,11 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
           </button>
         </div>
       </header>
+
+      <AdvisorPanel
+        currentUserId={currentUser?.id ?? null}
+        onAlertSaved={() => setAlertsRefreshKey((k) => k + 1)}
+      />
 
       <SmartSearchBar
         currentUserId={currentUser?.id ?? null}

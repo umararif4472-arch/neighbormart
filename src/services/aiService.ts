@@ -428,7 +428,7 @@ export function parseAiSuggestionText(text: string): AiListingSuggestion {
 // Model call
 // ---------------------------------------------------------------------------
 
-type AiCallKind = 'photo' | 'search'
+type AiCallKind = 'photo' | 'search' | 'advisor'
 
 const modelCache = new Map<string, Promise<GenerativeModel>>()
 
@@ -463,16 +463,53 @@ function loadModel(kind: AiCallKind, modelId: string): Promise<GenerativeModel> 
               },
               optionalProperties: ['suggestedPricePkr', 'visibleDamage'],
             })
-          : Schema.object({
-              properties: {
-                section: Schema.enumString({ enum: [...LISTING_SECTIONS] }),
-                category: Schema.string(),
-                dealType: Schema.enumString({ enum: ['borrow', 'rent', 'sell'] }),
-                maxBudgetPkr: Schema.number(),
-                keywords: Schema.array({ items: Schema.string() }),
-              },
-              optionalProperties: ['section', 'category', 'dealType', 'maxBudgetPkr', 'keywords'],
-            })
+          : kind === 'search'
+            ? Schema.object({
+                properties: {
+                  section: Schema.enumString({ enum: [...LISTING_SECTIONS] }),
+                  category: Schema.string(),
+                  dealType: Schema.enumString({ enum: ['borrow', 'rent', 'sell'] }),
+                  maxBudgetPkr: Schema.number(),
+                  keywords: Schema.array({ items: Schema.string() }),
+                },
+                optionalProperties: [
+                  'section',
+                  'category',
+                  'dealType',
+                  'maxBudgetPkr',
+                  'keywords',
+                ],
+              })
+            : Schema.object({
+                properties: {
+                  section: Schema.enumString({ enum: [...LISTING_SECTIONS] }),
+                  category: Schema.string(),
+                  dealType: Schema.enumString({ enum: ['borrow', 'rent', 'sell'] }),
+                  maxBudgetPkr: Schema.number(),
+                  purpose: Schema.string(),
+                  mustHaves: Schema.array({ items: Schema.string() }),
+                  preferences: Schema.array({ items: Schema.string() }),
+                  conditionPreference: Schema.string(),
+                  locationText: Schema.string(),
+                  language: Schema.enumString({ enum: ['ur', 'roman-ur', 'en', 'mixed'] }),
+                  keywords: Schema.array({ items: Schema.string() }),
+                  followUpQuestion: Schema.string(),
+                },
+                optionalProperties: [
+                  'section',
+                  'category',
+                  'dealType',
+                  'maxBudgetPkr',
+                  'purpose',
+                  'mustHaves',
+                  'preferences',
+                  'conditionPreference',
+                  'locationText',
+                  'language',
+                  'keywords',
+                  'followUpQuestion',
+                ],
+              })
       return getGenerativeModel(ai, {
         model: modelId,
         generationConfig: { responseMimeType: 'application/json', responseSchema },
@@ -767,6 +804,30 @@ export async function parseSearchRequest(text: string, userId?: string): Promise
     )
   }
   return parseAiSearchText(reply)
+}
+
+/**
+ * One advisor-parse model call for services/advisorService. Shares the
+ * smart-search daily cap (AI_SEARCH_RATE_LIMIT, 20/day on the same
+ * aiSearchCount counter — Umar's rule: one shared free-tier quota for
+ * text AI) and the same resilience policy (Flash-Lite, one retry,
+ * 45s timeouts). Returns the raw reply text; the advisor service owns
+ * parsing and validation of its richer requirement shape.
+ */
+export async function generateAdvisorModelText(
+  promptText: string,
+  userId?: string,
+): Promise<string> {
+  const uid = resolveSearchUserId(userId)
+  if (uid) await consumeAiSearchQuota(uid)
+  const reply = await generateTextWithResilience('advisor', [promptText])
+  if (!reply) {
+    throw new AiServiceError(
+      'invalid-response',
+      'The AI returned nothing for that request. Try again, or use the normal filters.',
+    )
+  }
+  return reply
 }
 
 // ---------------------------------------------------------------------------
