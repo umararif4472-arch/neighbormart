@@ -29,7 +29,11 @@
       property="og:description"
       content="Everything behind the door: tools, vehicles, homes and sports arenas from people nearby — borrow them free, rent them, or buy them outright."
     />
-    <meta property="og:image" content="/social-preview.png" />
+    <meta property="og:url" content="https://neighbormart-7eff0.web.app/" />
+    <meta
+      property="og:image"
+      content="https://neighbormart-7eff0.web.app/social-preview.png"
+    />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="NeighborMart — Everything behind the door" />
@@ -39,9 +43,36 @@
       name="twitter:description"
       content="Everything behind the door — your local marketplace for items, vehicles, properties and arenas."
     />
-    <meta name="twitter:image" content="/social-preview.png" />
+    <meta
+      name="twitter:image"
+      content="https://neighbormart-7eff0.web.app/social-preview.png"
+    />
     <meta name="twitter:image:alt" content="NeighborMart — Everything behind the door" />
     <title>NeighborMart — Everything behind the door</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://neighbormart-7eff0.web.app/#organization",
+            "name": "NeighborMart",
+            "url": "https://neighbormart-7eff0.web.app/",
+            "slogan": "Everything behind the door",
+            "description": "NeighborMart is a Borrow, Rent and Sell marketplace for the whole world, Pakistan specially. People list items and tools, vehicles, properties, and arenas and venues for others nearby to borrow, rent, or buy."
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://neighbormart-7eff0.web.app/#website",
+            "name": "NeighborMart",
+            "url": "https://neighbormart-7eff0.web.app/",
+            "publisher": {
+              "@id": "https://neighbormart-7eff0.web.app/#organization"
+            }
+          }
+        ]
+      }
+    </script>
     <script>
       // Apply the stored/system theme before first paint (no flash).
       // Mirrors src/utils/theme.ts — keep the key + logic in sync.

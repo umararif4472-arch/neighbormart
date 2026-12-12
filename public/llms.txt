@@ -1,0 +1,45 @@
+# NeighborMart
+
+> Everything behind the door.
+
+NeighborMart is a marketplace for the whole world, Pakistan specially.
+It is not limited to one city; current listings are seeded from Lahore,
+Pakistan, and the marketplace is open to everyone.
+
+## What people can do
+
+People list things they own so others nearby can Borrow, Rent, or Buy
+them, and sellers can Sell outright. Prices are shown in PKR (Pakistani
+rupees). There are no online payments yet — people arrange payment
+directly with each other.
+
+## Sections
+
+- Items & Tools — everyday items, tools, and equipment
+- Vehicles — cars, bikes, and other vehicles
+- Properties — homes and spaces
+- Arenas & Venues — sports arenas and event venues
+
+## AI features
+
+- AI camera listing: take a photo and AI fills in the listing title,
+  description, section, category, condition, and a price estimate.
+- Smart Search: search in plain words by typing or speaking.
+- AI Voice Advisor: understands English, Urdu, and Roman Urdu (for
+  example "bike under 1.2 lakh") and answers with real listings only.
+
+## Services
+
+- Sell It For Me — NeighborMart helps sell your item.
+- Car Inspection — an inspection before you buy a car.
+- House Inspection — an inspection before you buy or rent a house.
+Services are paid when done; there is no online payment.
+
+## Main pages
+
+- Home: https://neighbormart-7eff0.web.app/
+- Browse items & tools: https://neighbormart-7eff0.web.app/browse
+- Vehicles: https://neighbormart-7eff0.web.app/vehicles
+- Properties: https://neighbormart-7eff0.web.app/properties
+- Arenas & venues: https://neighbormart-7eff0.web.app/arenas
+- Services: https://neighbormart-7eff0.web.app/services
