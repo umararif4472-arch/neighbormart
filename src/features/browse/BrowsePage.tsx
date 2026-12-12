@@ -10,6 +10,7 @@ import { useUsersByIds } from '@/hooks/useUsersByIds'
 import { useFilteredListings, type SortMode } from '@/hooks/useFilteredListings'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { useTrustTiers } from '@/hooks/useTrustTiers'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { haversineKm } from '@/utils/distance'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Button } from '@/components/ui/Button'
@@ -50,6 +51,42 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
       : 'items')
   const currentUser = state.currentUser
   const origin = currentUser?.homeLocation ?? null
+
+  // Per-section SEO: keyword-led title/description/canonical per route.
+  // Positioning is worldwide, Pakistan specially — never one city only.
+  const SECTION_SEO: Record<ListingSection, { title: string; description: string; path: string }> =
+    {
+      items: {
+        title: 'Borrow, Rent & Buy Items and Tools in Pakistan',
+        description:
+          'Borrow, rent, or buy tools, electronics, furniture and everyday items from people near you in Pakistan and around the world on NeighborMart.',
+        path: '/items',
+      },
+      vehicles: {
+        title: 'Rent & Borrow Vehicles in Pakistan',
+        description:
+          'Rent, borrow, or buy cars, bikes and other vehicles from people near you in Pakistan and around the world on NeighborMart — prices in PKR, no online payment.',
+        path: '/vehicles',
+      },
+      properties: {
+        title: 'Rent & Buy Properties in Pakistan',
+        description:
+          'Find homes, rooms and properties to rent or buy from people near you in Pakistan and around the world on NeighborMart.',
+        path: '/properties',
+      },
+      arenas: {
+        title: 'Book Sports Arenas & Venues in Pakistan',
+        description:
+          'Book cricket grounds, futsal courts, halls and other sports arenas and venues near you in Pakistan and around the world on NeighborMart.',
+        path: '/arenas',
+      },
+    }
+  const seo = SECTION_SEO[section]
+  usePageMeta({
+    title: seo.title,
+    description: seo.description,
+    path: routeSection ? seo.path : '/browse',
+  })
 
   // The landing hero search lands here as ?q=… — seed the query filter.
   const [filters, setFilters] = useState<BrowseFilterState>(() => ({

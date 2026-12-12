@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useApp } from '@/context/AppContext'
 import { useTrustScore } from '@/hooks/useTrustScore'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import { Button } from '@/components/ui/Button'
 import { TrustBadge, TrustMeter, TrustTierLadder } from '@/components/ui/Trust'
 import { TRUST_WEIGHTS } from '@/utils/trustScore'
@@ -23,6 +24,12 @@ interface FactorRow {
 }
 
 export function TrustExplainerPage() {
+  usePageMeta({
+    title: 'How Trust Scores Work',
+    description:
+      'How NeighborMart Trust Scores work: on-time returns, reviews from neighbors, and completed deals — the exact formula behind every badge.',
+    path: '/trust',
+  })
   const { state } = useApp()
   const { score } = useTrustScore(state.currentUser?.id)
 

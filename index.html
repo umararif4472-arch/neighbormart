@@ -20,14 +20,16 @@
     />
     <meta
       name="description"
-      content="NeighborMart — Everything behind the door. Your local marketplace to borrow, rent, buy, or sell items, vehicles, properties, and sports arenas near you."
+      content="Everything behind the door: borrow, rent, buy, or sell items and tools, vehicles, properties, and sports arenas from people near you — in Pakistan and around the world."
     />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://neighbormart-7eff0.web.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="NeighborMart" />
-    <meta property="og:title" content="NeighborMart — Everything behind the door" />
+    <meta property="og:title" content="NeighborMart — Borrow, Rent, Buy &amp; Sell in Pakistan" />
     <meta
       property="og:description"
-      content="Everything behind the door: tools, vehicles, homes and sports arenas from people nearby — borrow them free, rent them, or buy them outright."
+      content="Everything behind the door: borrow, rent, buy, or sell items and tools, vehicles, properties, and sports arenas from people near you — in Pakistan and around the world."
     />
     <meta property="og:url" content="https://neighbormart-7eff0.web.app/" />
     <meta
@@ -38,17 +40,17 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="NeighborMart — Everything behind the door" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="NeighborMart — Everything behind the door" />
+    <meta name="twitter:title" content="NeighborMart — Borrow, Rent, Buy &amp; Sell in Pakistan" />
     <meta
       name="twitter:description"
-      content="Everything behind the door — your local marketplace for items, vehicles, properties and arenas."
+      content="Everything behind the door: borrow, rent, buy, or sell items, vehicles, properties and arenas from people near you — in Pakistan and around the world."
     />
     <meta
       name="twitter:image"
       content="https://neighbormart-7eff0.web.app/social-preview.png"
     />
     <meta name="twitter:image:alt" content="NeighborMart — Everything behind the door" />
-    <title>NeighborMart — Everything behind the door</title>
+    <title>NeighborMart — Borrow, Rent, Buy &amp; Sell in Pakistan</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -68,6 +70,14 @@
             "url": "https://neighbormart-7eff0.web.app/",
             "publisher": {
               "@id": "https://neighbormart-7eff0.web.app/#organization"
+            },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": "https://neighbormart-7eff0.web.app/browse?q={search_term_string}"
+              },
+              "query-input": "required name=search_term_string"
             }
           }
         ]
@@ -86,7 +96,27 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main style="font-family:system-ui,sans-serif;background:#F6EBDD;color:#3A2218;min-height:100vh;padding:2rem 1.25rem;box-sizing:border-box">
+        <p style="font-weight:700;font-size:1.5rem;margin:0 0 .5rem">NeighborMart</p>
+        <h1 style="font-size:1.75rem;line-height:1.25;margin:0 0 .75rem">Everything behind the door — borrow, rent, buy &amp; sell near you</h1>
+        <p style="max-width:42rem;line-height:1.6">NeighborMart is a marketplace for the whole world, Pakistan specially. People list items and tools, vehicles, properties, and arenas and venues for others nearby to borrow, rent, or buy — prices in PKR, with AI photo listing and Smart Search in English, Urdu and Roman Urdu.</p>
+        <nav aria-label="NeighborMart sections">
+          <ul style="line-height:2">
+            <li><a href="/items">Items &amp; Tools — borrow, rent &amp; buy</a></li>
+            <li><a href="/vehicles">Vehicles — rent &amp; borrow cars and bikes</a></li>
+            <li><a href="/properties">Properties — rent &amp; buy homes</a></li>
+            <li><a href="/arenas">Arenas &amp; Venues — book sports grounds and halls</a></li>
+            <li><a href="/browse">Browse all listings</a></li>
+            <li><a href="/services">NeighborMart services — Sell It For Me, car &amp; house inspection</a></li>
+            <li><a href="/trust">How Trust Scores work</a></li>
+            <li><a href="/safety">Safety tips</a></li>
+          </ul>
+        </nav>
+        <p style="max-width:42rem;line-height:1.6">Loading the marketplace…</p>
+        <noscript><p>NeighborMart needs JavaScript for live listings, search and messaging. The section links above describe what you will find once it is enabled.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

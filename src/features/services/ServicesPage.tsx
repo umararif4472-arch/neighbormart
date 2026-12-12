@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button'
 import { SelectField, TextAreaField, TextField } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
 import { useApp } from '@/context/AppContext'
+import { usePageMeta } from '@/hooks/usePageMeta'
 import {
   SERVICES_CATALOG,
   getServiceById,
@@ -30,6 +31,12 @@ import { ServiceIcon } from './serviceIcons'
 const PAYMENT_NOTE = 'Pay when the service is done — cash or bank transfer. No online payment.'
 
 export function ServicesPage() {
+  usePageMeta({
+    title: 'NeighborMart Services — Sell It For Me, Car & House Inspection',
+    description:
+      'NeighborMart services in Pakistan: Sell It For Me (5% only if it sells), car inspection and house inspection. Book in a minute, pay when the work is done — no online payment.',
+    path: '/services',
+  })
   const { state } = useApp()
   const currentUser = state.currentUser
   const [bookingServiceId, setBookingServiceId] = useState<string | null>(null)

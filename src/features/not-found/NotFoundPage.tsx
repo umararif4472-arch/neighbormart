@@ -1,9 +1,15 @@
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import symbol from '@/assets/brand/logo-symbol.svg'
+import { usePageMeta } from '@/hooks/usePageMeta'
 
 /** 404 with a little personality — the Open Door mark, slightly lost. */
 export function NotFoundPage() {
+  usePageMeta({
+    title: 'Page Not Found',
+    description: 'This page could not be found on NeighborMart.',
+    noindex: true,
+  })
   return (
     <div className="flex flex-col items-center gap-4 py-20 text-center">
       <img

@@ -70,9 +70,10 @@ const FAQS = [
 export function LandingPage() {
   const { state } = useApp()
   usePageMeta({
-    title: `${APP_NAME} — ${APP_TAGLINE}`,
+    title: `${APP_NAME} — Borrow, Rent, Buy & Sell in Pakistan`,
     description:
-      'Everything behind the door: tools, vehicles, homes and sports arenas from people nearby — borrow them free, rent them, or buy them outright.',
+      'Everything behind the door: borrow, rent, buy, or sell items and tools, vehicles, properties, and sports arenas from people near you — in Pakistan and around the world.',
+    path: '/',
   })
   const navigate = useNavigate()
   const [searchQuery, setSearchQuery] = useState('')

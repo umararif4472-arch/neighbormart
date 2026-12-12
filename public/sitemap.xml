@@ -16,6 +16,12 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://neighbormart-7eff0.web.app/items</loc>
+    <lastmod>2026-12-12</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://neighbormart-7eff0.web.app/vehicles</loc>
     <lastmod>2026-12-12</lastmod>
     <changefreq>daily</changefreq>
