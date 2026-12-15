@@ -293,9 +293,12 @@ service cloud.firestore {
     // Docs carry a denormalized ownerId (the listing owner) alongside the
     // model fields so participant checks need no extra reads.
     match /requests/{requestId} {
-      allow read: if signedIn()
-        && (resource.data.borrowerId == request.auth.uid
-          || resource.data.ownerId == request.auth.uid);
+      // Admins read all requests (admin panel stats/overview); everyone
+      // else only their own deals.
+      allow read: if isAdmin()
+        || (signedIn()
+          && (resource.data.borrowerId == request.auth.uid
+            || resource.data.ownerId == request.auth.uid));
       allow create: if signedIn()
         && notSuspended()
         && request.resource.data.borrowerId == request.auth.uid
