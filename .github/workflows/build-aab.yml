@@ -1,0 +1,77 @@
+name: Build AAB (Play Store)
+
+# MANUAL ONLY. This workflow never runs on push or pull request.
+# It produces the signed Android App Bundle for Google Play and
+# uploads it as a workflow artifact (never a GitHub Release).
+# Uploading the AAB to Play Console stays a human step.
+on:
+  workflow_dispatch:
+
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          # Pinned to match build-apk.yml and the local SDK.
+          flutter-version: '3.47.9'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test --dart-define=SKIP_GOLDENS=true
+
+      # Decode the upload keystore from the repo secret into the
+      # runner temp dir (outside the checkout) and write
+      # android/key.properties from the four signing secrets.
+      # build.gradle.kts picks the release signing config up from
+      # there. Nothing secret is printed.
+      - name: Set up release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+          {
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/upload.keystore"
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+          } > android/key.properties
+
+      - name: Build release AAB
+        run: flutter build appbundle --release
+
+      - name: Show AAB size and signer fingerprint
+        run: |
+          AAB=build/app/outputs/bundle/release/app-release.aab
+          ls -lh "$AAB"
+          stat -c 'AAB size: %s bytes' "$AAB"
+          keytool -printcert -jarfile "$AAB" 2>/dev/null | grep -E "SHA1:|SHA-1" || echo "signer fingerprint unavailable"
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: neighbormart-release-aab
+          path: mobile/build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error

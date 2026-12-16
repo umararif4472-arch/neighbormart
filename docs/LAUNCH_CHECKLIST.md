@@ -85,78 +85,106 @@ the branding so real users see a proper sign-in screen:
 
 ## 3. Google Play (Android)
 
-### 3a. Create your upload keystore (once, on your own machine)
+Status 2026-12-16: **prepared, NOT deployed.** Everything that can be
+done in the repo is done; the remaining steps are manual (Console,
+account, testers). Nothing has been uploaded to Play.
 
-The AAB must be signed with YOUR private key — it lives only with you.
-Never commit it, never share the password.
+### 3a. Upload keystore ✅ DONE
 
-```bash
-keytool -genkey -v -keystore ~/neighbormart-upload.jks \
-  -keyalg RSA -keysize 2048 -validity 10000 -alias neighbormart-upload
-```
+Created outside the repo (`~/.config/neighbormart/`), alias `upload`,
+SHA-1 fingerprint:
+`47:40:3A:4C:F2:80:65:39:2F:CF:47:56:08:56:43:D5:A0:84:D5:50`.
+The keystore + passwords are in GitHub repo secrets
+(`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) for CI signing. Never
+commit the keystore or `key.properties` — both are git-ignored
+(verified). Back them up in a password manager; losing them means
+asking Google to reset the upload key.
 
-Then create `mobile/android/key.properties` (git-ignored already):
+### 3b. Release signing + AAB build ✅ DONE (code), build is manual
 
-```
-storePassword=<your password>
-keyPassword=<your password>
-keyAlias=neighbormart-upload
-storeFile=<absolute path to neighbormart-upload.jks>
-```
+- `mobile/android/app/build.gradle.kts` has a `release` signing
+  config reading `mobile/android/key.properties` when present;
+  without it, release builds keep signing with the fixed debug
+  keystore, so private test APKs work exactly as before.
+- `.github/workflows/build-aab.yml` is **manual-trigger only**
+  (`workflow_dispatch` — never runs on push/PR). It decodes the
+  keystore secret, writes `key.properties`, runs analyze + tests,
+  builds `flutter build appbundle --release`, and uploads the AAB as
+  a workflow **artifact** (never a GitHub Release). Run it from
+  GitHub → Actions only on Umar's explicit go-ahead.
+- Version bumped to **1.0.0+8** (first store candidate).
+- Manifest: `INTERNET` + `ACCESS_NETWORK_STATE` are now explicit
+  (previously only via plugin merger); `RECORD_AUDIO` for voice
+  search. Label `NeighborMart`, launcher icon from the brand kit.
+  `allowBackup` is unset (Android default: true) — consider setting
+  it to `false` before launch; cleartext traffic is off by default
+  at this targetSdk.
+- **targetSdk = 36** (Flutter 3.47.9 default), which meets Play's
+  requirement that new apps target Android 16 (API 36) or higher
+  (in force since 31 Aug 2026).
 
-Back the .jks + passwords up somewhere safe (password manager). Losing
-them means contacting Google to reset your upload key.
+### 3c. Store listing pack ✅ DONE — `docs/play-store/`
 
-### 3b. Point the release build at the keystore
+- `listing.md` — title (12/30), short description (68/80), full
+  description (2129/4000), category/contact fields. Global
+  positioning, Pakistan specially.
+- `data-safety.md` — Data Safety answers derived from the code
+  (Firebase, Cloudinary, Gemini AI photo/search, speech recognition,
+  Analytics, Crashlytics; no GPS, no payments, no ads).
+- `content-rating.md` — IARC answers (UGC + chat ⇒ expect
+  Teen/PEGI 12); target audience 18+.
+- `app-access.md` — reviewer instructions with placeholders; the
+  reviewer password goes **only** into Play Console, never the repo.
+- `assets/icon-512.png` (exact brand-kit file) and
+  `assets/feature-graphic-1024x500.png` (flat cream, exact logo,
+  Poppins wordmark + tagline).
+- `screenshots/` — see its README for the capture list/sizes.
 
-`mobile/android/app/build.gradle.kts` currently signs release builds
-with the debug key. Load `key.properties` and use it for the release
-signing config (standard Flutter pattern — see
-https://docs.flutter.dev/deployment/android#sign-the-app). Ask Muse to
-apply this change when you're ready; then:
+### 3d. Account deletion ⚠️ PARTIAL — one blocker
 
-```bash
-cd mobile
-flutter build appbundle --release   # produces build/app/outputs/bundle/release/app-release.aab
-```
+- ✅ In-app deletion exists: Flutter Settings → Delete my account;
+  web Profile → Safety & account → Delete my account. Removes
+  profile, listings and the login.
+- ❌ **BLOCKER:** Play also requires a **web URL** where users can
+  request account deletion without the app. There is no dedicated
+  page today, and the Privacy Policy's contact section has no email.
+  Smallest fix: add a static `/delete-account` page (reuse the legal
+  page shell) with the deletion steps + a real contact email, deploy
+  the web app, and put that URL in Play Console. (Also fixes the
+  missing contact email in Privacy §8.)
 
-**Do not build the AAB until you've done 3a** — and per project rules,
-Muse builds it only on your explicit go-ahead.
+### 3e. Remaining manual steps (in order)
 
-### 3c. Play Console setup
-
-1. **Developer account:** https://play.google.com/console — $25 one-time,
-   identity verification can take a few days. New personal accounts must
-   also complete a **closed test with 20 testers for 14 days** before
-   production (Google requirement).
-2. **Create app:** name `NeighborMart`, default language English,
-   app (not game), free.
-3. **Store listing:**
-   - Short description (80 chars): "Borrow, rent, buy & sell items,
-     vehicles, homes and arenas near you."
-   - Full description: reuse the landing-page copy (four sections,
-     trust scores, in-app chat, no advance payments — meet in person).
-   - Graphics: icon = `public/icon-512.png`; feature graphic 1024×500
-     (make one from the landing hero); **4–8 phone screenshots**
-     (1080×1920+) — capture: landing, browse a section, a listing with
-     photos, arena slot booking, chat, profile with trust score.
-4. **Privacy Policy URL:** https://neighbormart-7eff0.web.app/privacy
-5. **Data safety form** (declare honestly):
-   - Collected: name, email, profile photo (account); phone number
-     (optional, user-provided); photos (user content); messages
-     (in-app chat); approximate location (city/neighborhood, not GPS).
-   - Shared with processors: Google Firebase (auth/database/hosting),
-     Cloudinary (photo storage). Not sold. Not used for ads.
-   - Users can request deletion: **in-app account deletion exists**
-     (Profile → Safety & account → Delete my account) — say yes.
-6. **Content rating:** complete the questionnaire (marketplace with
-   user-generated content + chat ⇒ expect a Teen/PEGI 12-ish rating).
-7. **Target audience:** 18+ (or 13+ with the UGC safeguards declared:
-   reporting, blocking, moderation — all shipped in Phase 8).
-8. **App access:** reviewers need a login. Create ONE dedicated review
-   account (real email, strong password, NOT a demo seed) and put its
-   credentials in the Play Console "App access" instructions.
-9. **Ads declaration:** the app contains no ads.
+1. **Play Console developer account** — https://play.google.com/console,
+   $25 one-time, identity verification (can take days). New personal
+   accounts must run a **closed test with 20 testers for 14 days**
+   before production access.
+2. **Add the upload-key SHA-1 to Firebase** (Console → Project
+   settings → Android app `com.neighbormart.app` → Add fingerprint):
+   `47:40:3A:4C:F2:80:65:39:2F:CF:47:56:08:56:43:D5:A0:84:D5:50`.
+   Without this, **Google Sign-In fails in the store build** (the
+   debug SHA-1 stays registered for test builds). After Play App
+   Signing is enabled, also add the Play app-signing SHA-1 from
+   Play Console → Setup → App integrity.
+3. **Android App Check registration** (Play Integrity) before Google
+   re-enforces AI Logic App Check on **21 Jan 2027** — otherwise the
+   AI features stop in the Android app.
+4. **Legal pages review** (§1c) + real contact email; ship the
+   `/delete-account` page (3d) and redeploy web.
+5. **Demo-data cleanup decision** (§1a) — remove demo accounts/
+   listings before real users, or keep seed listings so the store
+   build doesn't look empty; decide deliberately, there is no undo.
+6. **Create the reviewer account** (see `docs/play-store/app-access.md`)
+   and enter its credentials in Play Console only.
+7. **Create the app in Play Console** (name `NeighborMart`, English,
+   app not game, free), paste the listing pack, upload icon/feature
+   graphic/screenshots, complete Data safety, content rating, target
+   audience (18+), ads declaration (no ads), app access.
+8. **Build the AAB**: run the manual `build-aab.yml` workflow on
+   Umar's go-ahead, download the artifact, upload it to the closed
+   test track first — production only after the 20-tester/14-day
+   requirement and Umar's explicit approval.
 
 ---
 

@@ -1,3 +1,18 @@
+import java.io.FileInputStream
+import java.util.Properties
+
+// Release (upload) signing credentials live OUTSIDE the repo in
+// mobile/android/key.properties (git-ignored), pointing at the upload
+// keystore. When the file is absent — local dev, private test builds —
+// release builds fall back to the fixed debug keystore below, exactly
+// as before. CI writes key.properties from GitHub secrets for the
+// Play Store AAB build (.github/workflows/build-aab.yml).
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -41,14 +56,31 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        create("release") {
+            // Play Store upload key, from key.properties (see top of
+            // file). Only populated when that file exists; the release
+            // buildType below only selects this config in that case.
+            if (keystorePropertiesFile.exists()) {
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Test builds: signed with the fixed debug key above so the
-            // APK installs directly and keeps the registered SHA-1.
-            // Add a real release keystore before any store release.
-            signingConfig = signingConfigs.getByName("debug")
+            // With key.properties present (CI AAB build): signed with
+            // the Play Store upload key. Without it (local/private
+            // test builds): signed with the fixed debug key above so
+            // the APK installs directly and keeps the registered
+            // SHA-1, exactly as before.
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             // Crashlytics (Wave 2, F): these builds are not obfuscated
             // and CI has no reason to upload mapping/native symbols —
             // the upload tasks require a network round-trip to
