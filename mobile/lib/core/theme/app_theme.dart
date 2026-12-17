@@ -79,7 +79,11 @@ ThemeMode themeModeForPreference(ThemePreference preference) =>
       ThemePreference.dark => ThemeMode.dark,
     };
 
-/// Subtle fade + slight upward slide for page pushes (Phase 7).
+/// Slight upward slide + settle for page pushes. NO fade: a
+/// fading incoming page is translucent, so the outgoing page's
+/// text ghosts through it (double text on Umar's phone,
+/// 2026-12-18). The incoming page rides on an opaque canvas
+/// backing instead, so it fully covers the page beneath.
 /// Reduced-motion users get the page with no transition at all.
 class FadeSlidePageTransitionsBuilder extends PageTransitionsBuilder {
   const FadeSlidePageTransitionsBuilder();
@@ -98,15 +102,18 @@ class FadeSlidePageTransitionsBuilder extends PageTransitionsBuilder {
       curve: const Cubic(0.22, 1, 0.36, 1),
       reverseCurve: Curves.easeInCubic,
     );
-    return FadeTransition(
-      opacity: curved,
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: const Offset(0, 0.025),
-          end: Offset.zero,
-        ).animate(curved),
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.985, end: 1).animate(curved),
+    return SlideTransition(
+      position: Tween<Offset>(
+        begin: const Offset(0, 0.025),
+        end: Offset.zero,
+      ).animate(curved),
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 0.985, end: 1).animate(curved),
+        // Opaque backing: even where a screen's own scaffold is
+        // transparent, nothing from the route beneath shows
+        // through during the transition.
+        child: ColoredBox(
+          color: Theme.of(context).scaffoldBackgroundColor,
           child: child,
         ),
       ),

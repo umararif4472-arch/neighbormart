@@ -1,7 +1,7 @@
 name: neighbor_mart
 description: "NeighborMart - local marketplace to borrow, rent, buy and sell near you"
 publish_to: 'none'
-version: 1.0.0+8
+version: 1.0.0+9
 
 environment:
   sdk: ^3.13.7
@@ -67,19 +67,20 @@ flutter_launcher_icons:
   adaptive_icon_monochrome: "assets/brand/source/adaptive_monochrome.png"
   min_sdk_android: 24
 
-# Native splash: the kit's closed door on brand terracotta, in both
-# modes — it is the door intro's first frame, so the handoff from
-# the OS splash into the animated intro is seamless.
+# Native splash: dark cinematic stage (#140d0a) with the thin line
+# of light — matches the door intro's first frame, so the handoff
+# from the OS splash into the animated intro is seamless (no
+# terracotta flash; Umar, 2026-12-18).
 # Regenerate with: dart run flutter_native_splash:create
 flutter_native_splash:
-  color: "#A44B2D"
-  image: assets/brand/source/splash.png
-  color_dark: "#A44B2D"
-  image_dark: assets/brand/source/splash.png
+  color: "#140D0A"
+  image: assets/brand/source/splash_dark.png
+  color_dark: "#140D0A"
+  image_dark: assets/brand/source/splash_dark.png
   android_12:
-    color: "#A44B2D"
-    image: assets/brand/source/splash.png
-    color_dark: "#A44B2D"
-    image_dark: assets/brand/source/splash.png
-    icon_background_color: "#A44B2D"
-    icon_background_color_dark: "#A44B2D"
+    color: "#140D0A"
+    image: assets/brand/source/splash_dark.png
+    color_dark: "#140D0A"
+    image_dark: assets/brand/source/splash_dark.png
+    icon_background_color: "#140D0A"
+    icon_background_color_dark: "#140D0A"

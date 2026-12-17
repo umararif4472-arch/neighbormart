@@ -450,7 +450,11 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
       ('🏟️', 'ARENAS'),
     ];
     final converge = _seg(1600, 2350);
-    final convergeFade = 1 - _seg(2050, 2350, Curves.ease);
+    // Labels/emoji fade out BEFORE the arches move, and the
+    // arches shrink + fade as they merge — no overlapping text
+    // pile-up at the centre (Umar phone video, 2026-12-18).
+    final labelFade = 1 - _seg(1400, 1620, Curves.ease);
+    final convergeFade = 1 - _seg(1750, 2250, Curves.ease);
     return IgnorePointer(
       child: Center(
         child: SizedBox(
@@ -472,7 +476,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                         38 * (1 - _seg(100 + i * 160, 800 + i * 160)),
                       ),
                       child: Transform.scale(
-                        scale: 1 - 0.18 * converge,
+                        scale: 1 - 0.5 * converge,
                         child: SizedBox(
                           width: 76,
                           child: Column(
@@ -524,18 +528,24 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                   ),
                                 ),
                                 alignment: Alignment.center,
-                                child: Text(
-                                  cats[i].$1,
-                                  style: const TextStyle(fontSize: 28),
+                                child: Opacity(
+                                  opacity: labelFade.clamp(0.0, 1.0),
+                                  child: Text(
+                                    cats[i].$1,
+                                    style: const TextStyle(fontSize: 28),
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 10),
                               Opacity(
-                                opacity: _seg(
-                                  450 + i * 160,
-                                  1050 + i * 160,
-                                  Curves.ease,
-                                ),
+                                opacity:
+                                    (_seg(
+                                              450 + i * 160,
+                                              1050 + i * 160,
+                                              Curves.ease,
+                                            ) *
+                                            labelFade)
+                                        .clamp(0.0, 1.0),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
