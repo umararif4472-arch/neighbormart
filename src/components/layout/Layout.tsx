@@ -380,6 +380,16 @@ function Footer() {
           </Link>
         </nav>
         <p className="text-xs text-bark-light">
+          Built by{' '}
+          <a
+            href="https://umararifrana.web.app/about-umar-arif/"
+            className="font-semibold text-terracotta-700 dark:text-terracotta-300 underline-offset-2 hover:underline"
+          >
+            Umar Arif Rana
+          </a>{' '}
+          — web &amp; mobile developer from Sahiwal, Pakistan.
+        </p>
+        <p className="text-xs text-bark-light">
           Trust is earned: on-time returns, honest reviews, and showing up for your street.{' '}
           <Link
             to="/trust"
