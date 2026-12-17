@@ -11,13 +11,13 @@ import 'package:neighbor_mart/state/app_state.dart';
 import 'package:neighbor_mart/ui/features/auth/landing_screen.dart';
 import 'package:neighbor_mart/ui/features/onboarding/door_intro.dart';
 
-/// Tests for the Open Door intro: the real destination is
-/// mounted (miniaturised, input-blocked) behind the wall's
-/// doorway cutout from frame 0, the door opens into it once
-/// ready, tap-to-skip and the signed-in short path work, the
-/// final frame is pixel-identical to the standalone destination
-/// (shared goldens), reduced motion degrades to a static fade,
-/// slow loads warn, and failures offer a retry.
+/// Tests for the Open Door intro v3: the real destination is
+/// mounted (unscaled, input-blocked) beneath the simple splash
+/// from frame 0, the splash fades out once ready, tap-to-skip
+/// and the signed-in short path work, the final frame is
+/// pixel-identical to the standalone destination (shared
+/// goldens), reduced motion degrades to a static fade, slow
+/// loads warn, and failures offer a retry.
 ///
 /// Golden tests need the app's real fonts; CI passes SKIP_GOLDENS
 /// (its SDK cache carries no font files), so the goldens are
@@ -97,7 +97,7 @@ void main() {
     return elapsed;
   }
 
-  testWidgets('destination is mounted behind the closed door at frame 0', (
+  testWidgets('destination is mounted beneath the splash at frame 0', (
     tester,
   ) async {
     final gate = Completer<void>();
@@ -118,7 +118,8 @@ void main() {
       ),
     );
     expect(absorbs.any((a) => a.absorbing), isTrue);
-    // …and miniaturised by a Transform ancestor (scale < 1).
+    // …and NOT miniaturised: v3 has no zoom-through, so no
+    // Transform ancestor scales the destination at all.
     final transforms = tester.widgetList<Transform>(
       find.ancestor(
         of: find.text('DESTINATION'),
@@ -126,9 +127,9 @@ void main() {
       ),
     );
     expect(
-      transforms.any((t) => t.transform.storage[0] < 0.5),
+      transforms.every((t) => t.transform.storage[0] >= 0.99),
       isTrue,
-      reason: 'destination should be scaled down into the doorway',
+      reason: 'destination should sit unscaled beneath the splash',
     );
     expect(tester.takeException(), isNull);
     gate.complete();
@@ -152,21 +153,21 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
-  testWidgets('opens into the destination once the bootstrap lands', (
+  testWidgets('fades into the destination once the bootstrap lands', (
     tester,
   ) async {
     var completed = false;
     await tester.pumpWidget(
       harness(bootstrap: () async {}, onComplete: () => completed = true),
     );
-    // Signed-out gate is ~450 ms and the swing runs 650 ms:
+    // Signed-out hold is 1250 ms, then a 350 ms fade:
     // not done at 1.1 s…
     await tester.pump(const Duration(milliseconds: 1100));
     expect(completed, isFalse);
-    // …but gate + swing + zoom + settle (~2.15 s total) lands.
+    // …but hold + fade (1.6 s total) lands right after.
     final rest = await pumpUntil(tester, () => completed, maxMs: 3000);
     expect(completed, isTrue);
-    expect(rest, lessThan(2200));
+    expect(rest, lessThan(900));
     // The intro is gone; only the destination remains.
     expect(find.text('DESTINATION'), findsOneWidget);
     expect(find.text(kAppTagline), findsNothing);
@@ -180,9 +181,9 @@ void main() {
     );
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 4000);
     expect(completed, isTrue);
-    // Gate ~450 + swing 650 + zoom 800 + settle 250 ≈ 2.15 s premium cut.
-    expect(elapsed, greaterThanOrEqualTo(1900));
-    expect(elapsed, lessThanOrEqualTo(2700));
+    // Hold 1250 + fade 350 = 1.6 s v3 sequence.
+    expect(elapsed, greaterThanOrEqualTo(1500));
+    expect(elapsed, lessThanOrEqualTo(1850));
   });
 
   testWidgets('tap skips the choreography', (tester) async {
@@ -223,11 +224,11 @@ void main() {
         onComplete: () => completed = true,
       ),
     );
-    // Short path: gate ~320 + swing 350 + zoom 450 + settle 150
-    // ≈ 1.27 s — well inside the signed-out bounds above.
+    // Short path: hold 750 + fade 300 ≈ 1.05 s — well inside
+    // the signed-out bounds above.
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 2500);
     expect(completed, isTrue);
-    expect(elapsed, lessThanOrEqualTo(1800));
+    expect(elapsed, lessThanOrEqualTo(1300));
   });
 
   testWidgets('destination input is blocked during the intro', (tester) async {
@@ -262,7 +263,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('reduced motion: static door, plain fade, still completes', (
+  testWidgets('reduced motion: static splash, plain fade, still completes', (
     tester,
   ) async {
     var completed = false;
@@ -276,10 +277,10 @@ void main() {
     // Tagline is up from the first frame (no entrance timing).
     await tester.pump();
     expect(find.text(kAppTagline), findsOneWidget);
-    // No swing/zoom/settle: just the 220 ms fade once ready.
+    // No choreography or hold: just the 220 ms fade once ready.
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 2500);
     expect(completed, isTrue);
-    expect(elapsed, lessThanOrEqualTo(1200));
+    expect(elapsed, lessThanOrEqualTo(700));
     expect(tester.takeException(), isNull);
   });
 

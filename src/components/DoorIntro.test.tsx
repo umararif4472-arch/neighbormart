@@ -1,15 +1,14 @@
 /**
- * DoorIntro (Part 1 rework) — the door opens onto the REAL page.
+ * DoorIntro v3 — radically simple premium splash.
  *
  * No jsdom / testing-library is installed in this repo and the suite
  * runs in a node environment, so coverage is at two levels:
- *  - SSR (react-dom/server): the wrapped page is present in the DOM
- *    beneath the wall from the very first render, the wall + doorway
- *    cutout + tagline render, and the destination carries the
- *    miniaturising doorway scale.
- *  - Pure helpers exported from DoorIntro: geometry (s0, centre),
- *    the session/?nointro replay gate, signed-in/out timings, and
- *    the stage transitions for ready / skip / reduced-motion.
+ *  - SSR (react-dom/server): the wrapped page is present beneath the
+ *    splash from the first render, unscaled; the splash renders the
+ *    kit logo, amber line and whole-block tagline — and none of the
+ *    removed v1/v2 machinery (wall cutout, dust, per-letter spans).
+ *  - Pure helpers exported from DoorIntro: the session/?nointro
+ *    replay gate, signed-in/out timings, stage transitions.
  */
 import { describe, expect, it } from 'vitest'
 import { renderToString } from 'react-dom/server'
@@ -17,8 +16,6 @@ import { createElement } from 'react'
 import { AppProvider } from '@/context/AppContext'
 import {
   DoorIntro,
-  doorwayGeometry,
-  doorwayPath,
   doorTiming,
   doorTotalMs,
   introShouldSkip,
@@ -28,8 +25,8 @@ import {
   DOOR_TIMING_SIGNED_OUT,
 } from './DoorIntro'
 
-describe('DoorIntro SSR — real page beneath the wall', () => {
-  it('renders the wrapped page content in the destination from first render', () => {
+describe('DoorIntro SSR — real page beneath a simple splash', () => {
+  it('renders the wrapped page unscaled, with logo, line and tagline', () => {
     const html = renderToString(
       createElement(
         AppProvider,
@@ -42,43 +39,24 @@ describe('DoorIntro SSR — real page beneath the wall', () => {
       ),
     )
     expect(html).toContain('REAL PAGE MARKER')
-    // Destination wrapper + wall both present, page inside destination.
     expect(html).toContain('data-door-destination="true"')
-    expect(html).toContain('data-door-wall="true"')
+    expect(html).toContain('data-door-splash="true"')
+    expect(html).toContain('data-door-line="true"')
     expect(html.indexOf('data-door-destination')).toBeLessThan(html.indexOf('REAL PAGE MARKER'))
-    // The wall is an SVG cutout (evenodd) and the tagline shows.
-    expect(html).toContain('fill-rule="evenodd"')
+    // Tagline is one whole text node — no per-letter spans.
     expect(html).toContain('Everything behind the door')
-    // Destination starts miniaturised into the doorway (scale < 1).
-    const dest = html.slice(html.indexOf('data-door-destination'))
-    const scale = /scale\(([0-9.]+)\)/.exec(dest)
-    expect(scale).not.toBeNull()
-    expect(Number(scale![1])).toBeGreaterThan(0)
-    expect(Number(scale![1])).toBeLessThan(1)
-  })
-})
-
-describe('doorway geometry', () => {
-  it('s0 squeezes the viewport exactly to doorway width, centred', () => {
-    const g = doorwayGeometry(1280, 800)
-    expect(g.doorBoxSize).toBe(280)
-    expect(g.doorwayWidth).toBeCloseTo(87.5)
-    expect(g.s0).toBeCloseTo(g.doorwayWidth / 1280)
-    expect(g.centerX).toBe(640)
-    expect(g.doorwayLeft + g.doorwayWidth / 2).toBeCloseTo(g.centerX)
-  })
-
-  it('scales responsively on a small phone viewport', () => {
-    const g = doorwayGeometry(360, 640)
-    expect(g.doorBoxSize).toBeCloseTo(208.8)
-    expect(g.s0).toBeLessThan(0.2)
-    expect(g.centerX).toBe(180)
-  })
-
-  it('doorway path is an arch (line, arc, line)', () => {
-    const d = doorwayPath(doorwayGeometry(1280, 800))
-    expect(d).toContain(' A ')
-    expect(d.endsWith('Z')).toBe(true)
+    // v1/v2 machinery is gone: no wall cutout, dust, letters, grain.
+    expect(html).not.toContain('data-door-wall')
+    expect(html).not.toContain('nm-door-dust')
+    expect(html).not.toContain('nm-door-letter')
+    expect(html).not.toContain('nm-door-grain')
+    expect(html).not.toContain('fill-rule="evenodd"')
+    // Destination carries no miniaturising transform.
+    const dest = html.slice(
+      html.indexOf('data-door-destination'),
+      html.indexOf('REAL PAGE MARKER'),
+    )
+    expect(dest).not.toContain('scale(')
   })
 })
 
@@ -96,34 +74,26 @@ describe('session gate — intro plays once per session', () => {
 })
 
 describe('stage transitions', () => {
-  it('ready opens the door in the normal path', () => {
-    expect(stageOnReady({ reduced: false, skipped: false })).toBe('open')
+  it('ready goes straight to the whole-splash fade', () => {
+    expect(stageOnReady()).toBe('exit')
   })
-  it('reduced-motion completes via the plain fade — never swings', () => {
-    expect(stageOnReady({ reduced: true, skipped: false })).toBe('exit')
-  })
-  it('a pre-ready skip goes to the end fade once ready', () => {
-    expect(stageOnReady({ reduced: false, skipped: true })).toBe('exit')
-  })
-  it('skip completes from enter (when ready) and from open', () => {
+  it('skip fades immediately when ready', () => {
     expect(stageOnSkip('enter', true)).toBe('exit')
-    expect(stageOnSkip('open', true)).toBe('exit')
   })
   it('skip while still loading waits for readiness', () => {
     expect(stageOnSkip('enter', false)).toBeNull()
+    expect(stageOnSkip('exit', true)).toBeNull()
   })
 })
 
 describe('timings', () => {
-  it('signed-out totals roughly 1.75 seconds (premium, 60fps cut)', () => {
-    const total = doorTotalMs(DOOR_TIMING_SIGNED_OUT)
-    expect(total).toBeGreaterThanOrEqual(1600)
-    expect(total).toBeLessThanOrEqual(1900)
+  it('signed-out totals 1.6 seconds', () => {
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(1600)
   })
-  it('signed-in is compressed to roughly 0.9 seconds', () => {
+  it('signed-in is compressed to roughly 1.05 seconds', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
-    expect(total).toBeGreaterThanOrEqual(800)
-    expect(total).toBeLessThanOrEqual(1100)
+    expect(total).toBeGreaterThanOrEqual(950)
+    expect(total).toBeLessThanOrEqual(1150)
   })
   it('doorTiming picks the variant by session', () => {
     expect(doorTiming(true)).toBe(DOOR_TIMING_SIGNED_IN)

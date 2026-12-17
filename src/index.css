@@ -314,84 +314,43 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Open Door intro (src/components/DoorIntro.tsx). The door leaf is an */
-/* SVG group hinged on its left edge: `transform-box: fill-box` makes  */
-/* the group's own bounding box the transform reference, so           */
-/* `transform-origin: left center` is exactly the hinge line (x=176   */
-/* in kit geometry). The parent supplies the 3D perspective.          */
+/* Open Door intro v3 (src/components/DoorIntro.tsx) — radically      */
+/* simple after v1/v2 read as laggy: NO zoom-through, dust, grain,    */
+/* blur or per-letter motion. Three transform/opacity motions only,   */
+/* one easing curve. Durations scale via --nm-door-speed (signed-in   */
+/* runs the compressed variant).                                      */
 /* ------------------------------------------------------------------ */
 
-/* Intro wall: brand terracotta in light mode, warm charcoal in dark.
- * Applied as the fill of the wall SVG (viewport rect with the doorway
- * cut out, fill-rule evenodd) in DoorIntro.tsx. */
-/* Premium cut: the wall is a deep door-dark radial gradient
- * (inline SVG gradient in DoorIntro.tsx) in both modes. */
-
-@keyframes nm-door-in {
-  0% {
-    opacity: 0;
-    transform: scale(0.92);
-  }
-  55% {
-    opacity: 1;
-    transform: scale(1.03);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
+@keyframes nm-door-line {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
 }
-
-@utility nm-door-in {
-  animation: nm-door-in 0.5s cubic-bezier(0.22, 1.2, 0.36, 1) both;
-}
-
-@keyframes nm-knob-pulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.55;
-  }
-  50% {
-    transform: scale(1.9);
-    opacity: 0;
-  }
-}
-
-.nm-door-leaf {
-  transform-box: fill-box;
-  transform-origin: left center;
-  transition: transform 0.55s cubic-bezier(0.65, 0, 0.25, 1);
-  will-change: transform;
-}
-
-.nm-door-leaf-open {
-  transform: rotateY(-102deg);
-}
-
-/* Compressed swing for the signed-in (~1.2s) intro variant. */
-.nm-door-leaf-fast {
-  transition-duration: 0.22s;
-}
-
-/* The knob's halo: a second amber circle behind the knob that swells
- * and fades — the "someone's home" loading cue. */
-.nm-door-knob-halo {
-  transform-box: fill-box;
+.nm-door-line {
   transform-origin: center;
-  animation: nm-knob-pulse 1.6s ease-in-out infinite;
+  animation: nm-door-line calc(0.7s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes nm-door-logo {
+  from { transform: scale(0.96); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.nm-door-logo {
+  animation: nm-door-logo calc(0.8s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.25s * var(--nm-door-speed, 1)) both;
+}
+
+@keyframes nm-door-words {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.nm-door-words {
+  animation: nm-door-words calc(0.6s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.65s * var(--nm-door-speed, 1)) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nm-door-in {
+  .nm-door-line,
+  .nm-door-logo,
+  .nm-door-words {
     animation: none;
-  }
-  .nm-door-knob-halo {
-    animation: none;
-    opacity: 0;
-  }
-  .nm-door-leaf {
-    transition: none;
   }
 }
 
@@ -528,29 +487,4 @@
   border: 3px solid #a44b2d;
   box-shadow: 0 4px 14px rgb(94 40 21 / 0.35);
   cursor: grab;
-}
-
-/* Premium door intro: dust motes, per-letter tagline, film grain. */
-@keyframes nm-door-dust {
-  0% { transform: translate3d(0, 6px, 0); opacity: 0; }
-  25% { opacity: 0.85; }
-  100% { transform: translate3d(7px, -26px, 0); opacity: 0; }
-}
-.nm-door-dust {
-  position: absolute;
-  border-radius: 9999px;
-  background: rgb(255 233 196 / 0.8);
-  animation: nm-door-dust 3s ease-in-out infinite;
-}
-@keyframes nm-door-letter {
-  from { opacity: 0; transform: translateY(7px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.nm-door-letter { animation: nm-door-letter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
-.nm-door-grain {
-  opacity: 0.055;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-@media (prefers-reduced-motion: reduce) {
-  .nm-door-dust, .nm-door-letter { animation: none; }
 }
