@@ -106,7 +106,7 @@ function Navbar() {
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     cn(
-      'whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-terracotta-600',
+      'nm-navlink whitespace-nowrap rounded-full px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-terracotta-600',
       isActive
         ? 'bg-terracotta-50 text-terracotta-700 dark:bg-terracotta-900 dark:text-terracotta-100'
         : 'text-bark-light hover:bg-bark/5 hover:text-bark',
@@ -121,7 +121,7 @@ function Navbar() {
     )
 
   const ctaClass =
-    'ml-1 inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-terracotta-600 px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-terracotta-700 focus-visible:outline-2 focus-visible:outline-terracotta-600'
+    'nm-btn nm-btn-primary ml-1 inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-terracotta-600 px-3.5 text-sm font-semibold text-white hover:bg-terracotta-700 focus-visible:outline-2 focus-visible:outline-terracotta-600'
 
   const signOut = () => void authApi.signOut()
 

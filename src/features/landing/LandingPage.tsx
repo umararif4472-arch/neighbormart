@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '@/context/AppContext'
 import { useListings } from '@/hooks/useListings'
@@ -9,6 +9,7 @@ import { useTrustTiers } from '@/hooks/useTrustTiers'
 import { findById } from '@/utils/collections'
 import { haversineKm } from '@/utils/distance'
 import { Button } from '@/components/ui/Button'
+import { Reveal } from '@/components/ui/Reveal'
 import { ItemCardSkeleton } from '@/components/ui/Skeleton'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { TrustTierLadder } from '@/components/ui/Trust'
@@ -134,31 +135,32 @@ export function LandingPage() {
       {/* Hero */}
       <section className="grid items-center gap-8 lg:grid-cols-[1.2fr_1fr]">
         <div className="flex flex-col gap-5">
-          <p className="inline-flex w-fit items-center gap-2 rounded-full border border-moss-300 dark:border-moss-800 bg-moss-50 dark:bg-moss-900/80 px-3 py-1 text-xs font-semibold text-moss-800 dark:text-moss-100">
+          <p className="nm-rise inline-flex w-fit items-center gap-2 rounded-full border border-moss-300 dark:border-moss-800 bg-moss-50 dark:bg-moss-900/80 px-3 py-1 text-xs font-semibold text-moss-800 dark:text-moss-100">
             <span aria-hidden>📍</span>
             {currentUser ? `${currentUser.neighborhood} & nearby` : 'Your neighborhood'}
             {listings.length > 0 &&
               ` · ${listings.length}${hasMore ? '+' : ''} listings near you`}
           </p>
-          <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-bark sm:text-5xl">
+          <h1 style={{ '--nm-delay': '80ms' } as CSSProperties} className="nm-rise font-display text-4xl font-extrabold leading-[1.05] tracking-tight text-bark sm:text-5xl">
             Why buy it when your{' '}
             <span className="text-terracotta-600 dark:text-terracotta-400 underline decoration-terracotta-300 decoration-4 underline-offset-4">
               neighbor
             </span>{' '}
             already owns one?
           </h1>
-          <p className="max-w-xl text-base leading-relaxed text-bark-mid sm:text-lg">
+          <p style={{ '--nm-delay': '160ms' } as CSSProperties} className="nm-rise max-w-xl text-base leading-relaxed text-bark-mid sm:text-lg">
             NeighborMart is your neighborhood marketplace: tools, gear, vehicles, homes, and sports
             grounds from people nearby — borrow them free, rent them, or buy them outright. No
             strangers, just neighbors building trust.
           </p>
-          <p className="font-display text-lg font-semibold text-terracotta-700 dark:text-terracotta-300">
+          <p style={{ '--nm-delay': '230ms' } as CSSProperties} className="nm-rise font-display text-lg font-semibold text-terracotta-700 dark:text-terracotta-300">
             {APP_TAGLINE}
           </p>
           <form
             role="search"
             aria-label="Search listings"
-            className="flex max-w-xl items-center gap-2 rounded-full border border-bark/15 bg-surface p-1.5 shadow-sm transition-shadow focus-within:shadow-md"
+            style={{ '--nm-delay': '300ms' } as CSSProperties}
+            className="nm-rise flex max-w-xl items-center gap-2 rounded-full border border-bark/15 bg-surface p-1.5 shadow-sm transition-shadow focus-within:shadow-md"
             onSubmit={(e) => {
               e.preventDefault()
               const q = searchQuery.trim()
@@ -183,7 +185,7 @@ export function LandingPage() {
               Search
             </Button>
           </form>
-          <div className="flex flex-wrap gap-3">
+          <div style={{ '--nm-delay': '370ms' } as CSSProperties} className="nm-rise flex flex-wrap gap-3">
             <Link to="/browse">
               <Button size="lg">Browse items near you</Button>
             </Link>
@@ -224,6 +226,7 @@ export function LandingPage() {
       </section>
 
       {/* Section entry tiles — the four marketplace sections */}
+      <Reveal>
       <section aria-labelledby="sections" className="flex flex-col gap-6">
         <div>
           <h2 id="sections" className="font-display text-2xl font-extrabold text-bark sm:text-3xl">
@@ -233,14 +236,14 @@ export function LandingPage() {
             Borrow, rent, buy, or sell — pick a section and start exploring.
           </p>
         </div>
-        <ul className="grid list-none grid-cols-2 gap-4 lg:grid-cols-4">
+        <ul className="nm-stagger grid list-none grid-cols-2 gap-4 lg:grid-cols-4">
           {LISTING_SECTIONS.map((section) => {
             const accent = sectionAccent(section)
             return (
               <li key={section}>
                 <Link
                   to={section === 'items' ? '/browse' : `/${section}`}
-                  className="group flex h-full flex-col gap-2 rounded-3xl border border-bark/10 bg-surface p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-terracotta-600"
+                  className="group flex h-full flex-col gap-2 rounded-3xl border border-bark/10 bg-surface p-5 nm-card shadow-sm focus-visible:outline-2 focus-visible:outline-terracotta-600"
                 >
                   <span
                     aria-hidden
@@ -266,8 +269,10 @@ export function LandingPage() {
           })}
         </ul>
       </section>
+      </Reveal>
 
       {/* NeighborMart's own services — the team does it for you */}
+      <Reveal>
       <section aria-labelledby="services-strip" className="flex flex-col gap-6">
         <div>
           <h2
@@ -280,12 +285,12 @@ export function LandingPage() {
             NeighborMart services, done by us here in Lahore — pay only when the work is done.
           </p>
         </div>
-        <ul className="grid list-none gap-4 sm:grid-cols-3">
+        <ul className="nm-stagger grid list-none gap-4 sm:grid-cols-3">
           {SERVICES_CATALOG.map((service) => (
             <li key={service.id}>
               <Link
                 to="/services"
-                className="group flex h-full flex-col gap-2 rounded-3xl border border-bark/10 bg-surface p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-terracotta-600"
+                className="group flex h-full flex-col gap-2 rounded-3xl border border-bark/10 bg-surface p-5 nm-card shadow-sm focus-visible:outline-2 focus-visible:outline-terracotta-600"
               >
                 <span
                   aria-hidden
@@ -306,8 +311,10 @@ export function LandingPage() {
           ))}
         </ul>
       </section>
+      </Reveal>
 
       {/* How it works */}
+      <Reveal>
       <section aria-labelledby="how-it-works" className="flex flex-col gap-6">
         <div>
           <h2
@@ -320,7 +327,7 @@ export function LandingPage() {
             Post it, connect with a neighbor, close the deal — for every section.
           </p>
         </div>
-        <ol className="grid list-none gap-4 sm:grid-cols-3">
+        <ol className="nm-stagger grid list-none gap-4 sm:grid-cols-3">
           {HOW_IT_WORKS.map((step, index) => (
             <li
               key={step.title}
@@ -341,9 +348,11 @@ export function LandingPage() {
           ))}
         </ol>
       </section>
+      </Reveal>
 
       {/* Featured — most-viewed active listings */}
       {!loading && featuredListings.length > 0 && (
+        <Reveal>
         <section aria-labelledby="featured-listings" className="flex flex-col gap-6">
           <div>
             <h2
@@ -356,7 +365,7 @@ export function LandingPage() {
               The listings everyone keeps opening — most viewed this season.
             </p>
           </div>
-          <ul className="grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="nm-stagger grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {featuredListings.map((listing) => (
               <li key={listing.id}>
                 <ListingCard
@@ -369,9 +378,11 @@ export function LandingPage() {
             ))}
           </ul>
         </section>
+        </Reveal>
       )}
 
       {/* Live feed */}
+      <Reveal>
       <section aria-labelledby="fresh-listings" className="flex flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -394,7 +405,7 @@ export function LandingPage() {
         </div>
         {loading ? (
           <div role="status" aria-label="Loading the latest listings">
-            <ul className="grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="nm-stagger grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {Array.from({ length: 3 }, (_, i) => (
                 <li key={i}>
                   <ItemCardSkeleton />
@@ -403,7 +414,7 @@ export function LandingPage() {
             </ul>
           </div>
         ) : freshListings.length > 0 ? (
-          <ul className="grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="nm-stagger grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {freshListings.map((listing) => (
               <li key={listing.id}>
                 <ListingCard
@@ -421,8 +432,10 @@ export function LandingPage() {
           </p>
         )}
       </section>
+      </Reveal>
 
       {/* Trust explainer teaser */}
+      <Reveal>
       <section
         aria-labelledby="trust-explainer"
         className="rounded-[2.5rem] border border-moss-200 bg-moss-50 p-6 dark:border-moss-800 dark:bg-moss-900/40 sm:p-10"
@@ -450,8 +463,10 @@ export function LandingPage() {
           </Link>
         </div>
       </section>
+      </Reveal>
 
       {/* FAQ */}
+      <Reveal>
       <section aria-labelledby="faq" className="flex flex-col gap-6">
         <div>
           <h2 id="faq" className="font-display text-2xl font-extrabold text-bark sm:text-3xl">
@@ -497,8 +512,10 @@ export function LandingPage() {
           })}
         </div>
       </section>
+      </Reveal>
 
       {/* CTA band */}
+      <Reveal>
       <section className="flex flex-col items-center gap-4 rounded-[2.5rem] bg-terracotta-600 p-8 text-center shadow-lg sm:p-12">
         <h2 className="font-display text-2xl font-extrabold text-white sm:text-3xl">
           Got a garage full of maybes?
@@ -517,6 +534,7 @@ export function LandingPage() {
           </Button>
         </Link>
       </section>
+      </Reveal>
     </div>
   )
 }

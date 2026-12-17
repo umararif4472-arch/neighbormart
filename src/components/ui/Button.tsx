@@ -15,7 +15,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    'bg-terracotta-600 text-white hover:bg-terracotta-700 active:bg-terracotta-800 shadow-sm',
+    'nm-btn-primary bg-terracotta-600 text-white hover:bg-terracotta-700 active:bg-terracotta-800',
   secondary:
     'bg-surface text-bark border border-bark/15 hover:border-terracotta-300 dark:border-terracotta-800 hover:text-terracotta-700 dark:hover:text-terracotta-300 shadow-sm',
   ghost:
@@ -49,7 +49,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading || ariaDisabled}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center rounded-full font-semibold transition-colors',
+        'nm-btn inline-flex cursor-pointer items-center justify-center rounded-full font-semibold',
         'outline-offset-2 focus-visible:outline-2 focus-visible:outline-terracotta-600',
         'disabled:cursor-not-allowed disabled:opacity-55 disabled:shadow-none',
         VARIANTS[variant],

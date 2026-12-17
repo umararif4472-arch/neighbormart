@@ -476,3 +476,61 @@ class GoogleGLogo extends StatelessWidget {
     );
   }
 }
+
+/// Premium press feedback: scales to 0.97 while pressed, springs back
+/// with the shared cubic-bezier(0.22, 1, 0.36, 1) curve. Transform
+/// only; reduced-motion users get no scaling.
+class PressScale extends StatefulWidget {
+  final Widget child;
+  const PressScale({super.key, required this.child});
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    // Listener (not GestureDetector) so press feedback never steals
+    // the tap from an inner InkWell/button.
+    return Listener(
+      onPointerDown: reduce ? null : (_) => setState(() => _pressed = true),
+      onPointerUp: reduce ? null : (_) => setState(() => _pressed = false),
+      onPointerCancel: reduce ? null : (_) => setState(() => _pressed = false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1,
+        duration: const Duration(milliseconds: 220),
+        curve: const Cubic(0.22, 1, 0.36, 1),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Entrance fade + rise for list/hero elements, staggered by [index].
+class FadeRise extends StatelessWidget {
+  final Widget child;
+  final int index;
+  const FadeRise({super.key, required this.child, this.index = 0});
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 550 + (index.clamp(0, 8) * 45)),
+      curve: const Cubic(0.22, 1, 0.36, 1),
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, 16 * (1 - t)),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
+}

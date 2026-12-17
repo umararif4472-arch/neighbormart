@@ -48,7 +48,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
       <div
         aria-hidden
         onClick={onClose}
-        className="absolute inset-0 bg-bark/50 backdrop-blur-[2px]"
+        className="nm-backdrop absolute inset-0 bg-bark/50"
       />
       {/* Dialog */}
       <div
@@ -58,7 +58,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
         aria-label={title}
         tabIndex={-1}
         className={cn(
-          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-2xl outline-none',
+          'nm-modal relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-2xl outline-none',
           'sm:max-w-lg sm:rounded-3xl',
           className,
         )}
@@ -69,7 +69,7 @@ export function Modal({ open, onClose, title, children, className }: ModalProps)
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded-full p-1.5 text-bark-light transition-colors hover:bg-bark/5 hover:text-bark focus-visible:outline-2 focus-visible:outline-terracotta-600"
+            className="nm-btn rounded-full p-1.5 text-bark-light hover:bg-bark/5 hover:text-bark focus-visible:outline-2 focus-visible:outline-terracotta-600"
           >
             <XIcon className="h-5 w-5" />
           </button>

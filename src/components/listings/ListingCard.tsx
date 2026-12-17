@@ -58,8 +58,7 @@ export function ListingCard({
   return (
     <article
       className={cn(
-        'group flex flex-col overflow-hidden rounded-3xl border border-bark/10 bg-surface shadow-sm transition-all',
-        'hover:-translate-y-0.5 hover:shadow-md focus-within:-translate-y-0.5',
+        'nm-card group flex flex-col overflow-hidden rounded-3xl border border-bark/10 bg-surface shadow-sm',
         className,
       )}
     >

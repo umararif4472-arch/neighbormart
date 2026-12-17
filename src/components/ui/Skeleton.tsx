@@ -2,7 +2,7 @@ import { cn } from '@/utils/cn'
 
 /** Animated placeholder block for loading states. */
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn('animate-pulse rounded-xl bg-bark/10', className)} />
+  return <div aria-hidden className={cn('nm-skeleton rounded-xl bg-bark/10', className)} />
 }
 
 /** Card-shaped skeleton matching ItemCard's layout (used in browse grids). */

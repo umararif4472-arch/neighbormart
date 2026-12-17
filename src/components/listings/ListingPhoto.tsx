@@ -98,7 +98,7 @@ export function ListingPhoto({
         onLoad={() => setLoaded(true)}
         onClick={onClick}
         className={cn(
-          'absolute inset-0 h-full w-full object-cover transition-opacity duration-500',
+          'nm-photo-img absolute inset-0 h-full w-full object-cover',
           showBlur && !loaded ? 'opacity-0' : 'opacity-100',
           onClick && 'cursor-pointer',
         )}

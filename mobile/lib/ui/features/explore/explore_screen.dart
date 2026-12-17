@@ -500,7 +500,10 @@ class _ExploreScreenState extends State<ExploreScreen>
                                         padding: const EdgeInsets.only(
                                           bottom: 12,
                                         ),
-                                        child: _ItemCard(item: row),
+                                        child: FadeRise(
+                                          index: index,
+                                          child: _ItemCard(item: row),
+                                        ),
                                       );
                                     }
                                     // _LoadMoreRow footer (unchanged UI).
@@ -617,112 +620,116 @@ class _ItemCard extends StatelessWidget {
     final dist = distanceKm(me.homeLocation, item.location);
     final trust = state.trustFor(owner);
     final isFavorite = state.isFavorite(item.id);
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => ItemDetailScreen(itemId: item.id)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Stack(
-                children: [
-                  Hero(
-                    tag: 'item-photo-${item.id}',
-                    child: ItemPhoto.forItem(item, width: 84, height: 84),
-                  ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    // 48dp hit area (was a 30dp button); the white
-                    // circle visual stays 30dp, drawn inside the
-                    // button's icon.
-                    child: IconButton(
-                      tooltip: isFavorite
-                          ? 'Remove from saved'
-                          : 'Save this item',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      onPressed: () =>
-                          context.read<AppState>().toggleFavorite(item.id),
-                      icon: Container(
-                        width: 30,
-                        height: 30,
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x29000000),
-                              blurRadius: 2,
-                              offset: Offset(0, 1),
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          isFavorite ? Icons.favorite : Icons.favorite_border,
-                          size: 17,
-                          color: isFavorite
-                              ? AppColors.errorRed
-                              : AppColors.bark,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+    return PressScale(
+      child: Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => ItemDetailScreen(itemId: item.id),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Stack(
                   children: [
-                    Text(
-                      item.title,
-                      style: Theme.of(context).textTheme.titleMedium,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    Hero(
+                      tag: 'item-photo-${item.id}',
+                      child: ItemPhoto.forItem(item, width: 84, height: 84),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.borrowTerms.dailyFee == null
-                          ? 'Free to borrow'
-                          : '\$${item.borrowTerms.dailyFee}/day',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).colorScheme.secondary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.star,
-                          size: 14,
-                          color: amberAccentOf(context),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      // 48dp hit area (was a 30dp button); the white
+                      // circle visual stays 30dp, drawn inside the
+                      // button's icon.
+                      child: IconButton(
+                        tooltip: isFavorite
+                            ? 'Remove from saved'
+                            : 'Save this item',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
                         ),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            '${trust.total} · ${distanceLabel(dist)}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                        onPressed: () =>
+                            context.read<AppState>().toggleFavorite(item.id),
+                        icon: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Color(0x29000000),
+                                blurRadius: 2,
+                                offset: Offset(0, 1),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            isFavorite ? Icons.favorite : Icons.favorite_border,
+                            size: 17,
+                            color: isFavorite
+                                ? AppColors.errorRed
+                                : AppColors.bark,
                           ),
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        item.title,
+                        style: Theme.of(context).textTheme.titleMedium,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.borrowTerms.dailyFee == null
+                            ? 'Free to borrow'
+                            : '\$${item.borrowTerms.dailyFee}/day',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Theme.of(context).colorScheme.secondary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.star,
+                            size: 14,
+                            color: amberAccentOf(context),
+                          ),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Text(
+                              '${trust.total} · ${distanceLabel(dist)}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

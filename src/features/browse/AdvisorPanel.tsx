@@ -271,7 +271,7 @@ export function AdvisorPanel({ currentUserId, onAlertSaved }: AdvisorPanelProps)
   return (
     <section
       aria-label="AI shopping assistant"
-      className="flex flex-col gap-3 rounded-3xl border-2 border-terracotta-600/30 bg-cream px-4 py-4 dark:border-terracotta-800 dark:bg-terracotta-900/40"
+      className="nm-advisor flex flex-col gap-3 rounded-3xl border-2 border-terracotta-600/30 bg-cream px-4 py-4 shadow-sm dark:border-terracotta-800 dark:bg-terracotta-900/40"
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-display text-base font-bold text-bark">AI Shopping Assistant</h2>
@@ -344,8 +344,13 @@ export function AdvisorPanel({ currentUserId, onAlertSaved }: AdvisorPanelProps)
         </p>
       )}
       {busy && (
-        <p role="status" className="text-xs font-medium text-bark-light">
-          The advisor is thinking and checking real listings…
+        <p role="status" className="flex items-center gap-2 text-xs font-medium text-bark-light">
+          The advisor is thinking and checking real listings
+          <span aria-hidden className="flex gap-1">
+            <span className="nm-think-dot" />
+            <span className="nm-think-dot" />
+            <span className="nm-think-dot" />
+          </span>
         </p>
       )}
 
@@ -457,7 +462,7 @@ export function AdvisorPanel({ currentUserId, onAlertSaved }: AdvisorPanelProps)
                   ))}
                 </ul>
               )}
-              <ul className="grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="nm-stagger grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {recommendations.map((rec, index) => (
                   <li key={rec.listing.id}>
                     <AdvisorCard

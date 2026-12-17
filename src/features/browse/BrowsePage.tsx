@@ -415,7 +415,7 @@ export function BrowsePage({ routeSection }: { routeSection?: ListingSection } =
               </select>
             </label>
           </div>
-          <ul className="grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <ul className="nm-stagger grid list-none grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {displayListings.map((listing) => (
               <li key={listing.id}>
                 <ListingCard
