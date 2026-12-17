@@ -40,7 +40,7 @@ const SEEN_KEY = 'nm-door-seen'
 const SLOW_MS = 8000
 // Deterministic dust motes drifting in the doorway light (no Math.random
 // in render — stable SSR + no layout thrash).
-const DUST = Array.from({ length: 26 }, (_, i) => ({
+const DUST = Array.from({ length: 10 }, (_, i) => ({
   left: ((i * 37) % 92) + 4,
   top: ((i * 53) % 88) + 6,
   size: 1.5 + ((i * 7) % 3),
@@ -62,16 +62,16 @@ export interface DoorTiming {
 }
 
 export const DOOR_TIMING_SIGNED_OUT: DoorTiming = {
-  minShowMs: 700,
-  swingMs: 650,
-  zoomMs: 850,
-  exitMs: 450,
+  minShowMs: 500,
+  swingMs: 550,
+  zoomMs: 700,
+  exitMs: 350,
 }
 export const DOOR_TIMING_SIGNED_IN: DoorTiming = {
-  minShowMs: 300,
-  swingMs: 250,
-  zoomMs: 500,
-  exitMs: 350,
+  minShowMs: 250,
+  swingMs: 220,
+  zoomMs: 420,
+  exitMs: 300,
 }
 
 export function doorTiming(signedIn: boolean): DoorTiming {
@@ -307,6 +307,8 @@ export function DoorIntro({ children }: { children: ReactNode }) {
               ? `transform ${destTransitionMs}ms cubic-bezier(0.6, 0, 0.3, 1)`
               : undefined,
           pointerEvents: 'none',
+          willChange: 'transform',
+          backfaceVisibility: 'hidden',
         }}
       >
         {children}
@@ -349,15 +351,17 @@ export function DoorIntro({ children }: { children: ReactNode }) {
         }}
         className="fixed inset-0 z-[100] cursor-pointer"
         style={{
-          transform: zooming && !reduced ? `scale(${1 / g.s0})` : undefined,
+          transform: zooming && !reduced ? `scale(${Math.min(1 / g.s0, 7)})` : undefined,
           transformOrigin: origin,
           opacity: exiting || zooming ? 0 : 1,
           transition: zooming
-            ? `transform ${run.zoomMs}ms cubic-bezier(0.6, 0, 0.3, 1), opacity 330ms ease ${Math.max(run.zoomMs - 330, 0)}ms`
+            ? `transform ${run.zoomMs}ms cubic-bezier(0.6, 0, 0.3, 1), opacity ${run.zoomMs}ms ease-in`
             : exiting
               ? `opacity ${run.exitMs}ms ease`
               : undefined,
           pointerEvents: exiting || zooming ? 'none' : undefined,
+          willChange: 'transform, opacity',
+          backfaceVisibility: 'hidden',
         }}
       >
         <svg
@@ -438,13 +442,15 @@ export function DoorIntro({ children }: { children: ReactNode }) {
             style={{
               left: g.doorwayLeft + g.doorwayWidth - 1,
               top: g.doorwayTop + g.doorwayRadius * 0.35,
-              width: opening ? 26 : 2,
+              width: 26,
+              transform: `scaleX(${opening ? 1 : 0.08})`,
+              transformOrigin: 'left center',
               height: g.doorwayHeight - g.doorwayRadius * 0.35,
               background:
                 'linear-gradient(to right, rgb(255 233 196 / 0.95), rgb(217 154 43 / 0.35) 45%, transparent)',
-              filter: 'blur(1px)',
               opacity: exiting ? 0 : opening ? 0.95 : 0.8,
-              transition: `width ${run.swingMs}ms cubic-bezier(0.65, 0, 0.25, 1), opacity 400ms ease`,
+              transition: `transform ${run.swingMs}ms cubic-bezier(0.65, 0, 0.25, 1), opacity 400ms ease`,
+              willChange: 'transform, opacity',
             }}
           />
         )}
@@ -478,8 +484,8 @@ export function DoorIntro({ children }: { children: ReactNode }) {
             ))}
           </div>
         )}
-        {/* Subtle film grain over the wall. */}
-        <div aria-hidden className="nm-door-grain pointer-events-none absolute inset-0" />
+        {/* Film grain removed: mix-blend overlay forced full-viewport
+            repaint every frame (lag). Premium look kept via gradient. */}
 
         {/* Tagline + status under the door, fading as it opens. */}
         <div

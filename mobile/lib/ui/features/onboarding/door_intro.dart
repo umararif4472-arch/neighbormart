@@ -111,11 +111,11 @@ class _DoorIntroState extends State<DoorIntro>
   // After the gate, one choreography controller runs
   // swing → zoom → settle: 700 + 900 + 300 signed out,
   // 350 + 450 + 150 signed in.
-  int get _enterMs => widget.signedIn ? 300 : 450;
-  int get _minWaitMs => widget.signedIn ? 100 : 450;
-  int get _swingMs => widget.signedIn ? 300 : 650;
-  int get _zoomMs => widget.signedIn ? 400 : 800;
-  int get _settleMs => widget.signedIn ? 150 : 250;
+  int get _enterMs => widget.signedIn ? 250 : 380;
+  int get _minWaitMs => widget.signedIn ? 80 : 350;
+  int get _swingMs => widget.signedIn ? 250 : 550;
+  int get _zoomMs => widget.signedIn ? 350 : 700;
+  int get _settleMs => widget.signedIn ? 120 : 200;
   int get _choreoMs => _swingMs + _zoomMs + _settleMs;
 
   late final AnimationController _enter = AnimationController(
@@ -144,6 +144,8 @@ class _DoorIntroState extends State<DoorIntro>
   bool _completed = false;
   bool _reduceMotion = false;
   bool? _lastReduceMotion;
+  (double, double)? _taglineCacheKey;
+  double _taglineHeightCache = 22;
   Timer? _minTimer;
   Timer? _slowTimer;
 
@@ -407,7 +409,7 @@ class _DoorIntroState extends State<DoorIntro>
     // Premium cut: deep door-dark wall in both modes (gradient in painter).
     final wallColor = const Color(0xFF2A140A);
     return AnimatedBuilder(
-      animation: Listenable.merge([_enter, _pulse, _choreo, _fade]),
+      animation: Listenable.merge([_enter, _choreo, _fade]),
       builder: (context, _) {
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -446,14 +448,21 @@ class _DoorIntroState extends State<DoorIntro>
     // scales) plus the slow/failure slot, so the door column is
     // centred in the available area and the door never shifts
     // when a note appears.
-    final taglinePainter = TextPainter(
-      text: TextSpan(text: kAppTagline, style: taglineStyle),
-      textDirection: Directionality.of(context),
-      textScaler: mq.textScaler,
-      maxLines: 10,
-    )..layout(maxWidth: size.width);
-    final taglineHeight = taglinePainter.height;
-    taglinePainter.dispose();
+    // Cached: TextPainter layout every animation frame was a
+    // measurable build cost. Recompute only when width/scaler change.
+    final cacheKey = (size.width, mq.textScaler.scale(1));
+    if (_taglineCacheKey != cacheKey) {
+      _taglineCacheKey = cacheKey;
+      final taglinePainter = TextPainter(
+        text: TextSpan(text: kAppTagline, style: taglineStyle),
+        textDirection: Directionality.of(context),
+        textScaler: mq.textScaler,
+        maxLines: 10,
+      )..layout(maxWidth: size.width);
+      _taglineHeightCache = taglinePainter.height;
+      taglinePainter.dispose();
+    }
+    final taglineHeight = _taglineHeightCache;
     final columnHeight = doorSize + 26 + 34 + taglineHeight + 14 + 56;
     final availTop = mq.padding.top;
     final availHeight = math.max(0.0, size.height - mq.padding.vertical);
@@ -561,9 +570,12 @@ class _DoorIntroState extends State<DoorIntro>
                         transform: Matrix4.identity()
                           ..setEntry(3, 2, 0.0012)
                           ..rotateY(-1.85 * values.swingT),
-                        child: CustomPaint(
-                          painter: _DoorLeafPainter(
-                            knobScale: 1 + 0.22 * _pulse.value,
+                        child: AnimatedBuilder(
+                          animation: _pulse,
+                          builder: (context, _) => CustomPaint(
+                            painter: _DoorLeafPainter(
+                              knobScale: 1 + 0.22 * _pulse.value,
+                            ),
                           ),
                         ),
                       ),
@@ -759,11 +771,10 @@ class _WallPainter extends CustomPainter {
     final holeRect = hole.getBounds();
 
     // The wall itself, with the doorway really cut out.
-    final wall = Path.combine(
-      PathOperation.difference,
-      Path()..addRect(screenRect),
-      hole,
-    );
+    final wall = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(screenRect)
+      ..addPath(hole, Offset.zero);
     canvas.drawPath(
       wall,
       Paint()
@@ -774,13 +785,7 @@ class _WallPainter extends CustomPainter {
           stops: [0, 0.45, 1],
         ).createShader(screenRect),
     );
-    // Subtle film grain: deterministic micro-dots, very low alpha.
-    final grain = Paint()..color = Colors.white.withValues(alpha: 0.028);
-    for (var i = 0; i < 260; i++) {
-      final gx = (i * 197) % screenSize.width.toInt();
-      final gy = (i * 311) % screenSize.height.toInt();
-      canvas.drawCircle(Offset(gx.toDouble(), gy.toDouble()), 0.7, grain);
-    }
+    // Film grain removed: 260 circles repainted every frame.
 
     // Ambient halo on the wall around the door — stronger in
     // dark mode, growing as the door opens and light gets out.
@@ -869,12 +874,11 @@ class _WallPainter extends CustomPainter {
             AppColors.brandAmber.withValues(alpha: 0.28 * swingT),
             AppColors.brandAmber.withValues(alpha: 0),
           ],
-        ).createShader(seamRect)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
+        ).createShader(seamRect),
     );
     // Dust motes drifting in the doorway light.
     if (swingT > 0.02) {
-      for (var i = 0; i < 26; i++) {
+      for (var i = 0; i < 10; i++) {
         final dx = holeRect.left + ((i * 37) % 92 + 4) / 100 * holeRect.width * 1.25;
         final dy = holeRect.top +
             (((i * 53) % 88 + 6) / 100 * holeRect.height) -
@@ -884,8 +888,7 @@ class _WallPainter extends CustomPainter {
           1.1 + (i % 3) * 0.7,
           Paint()
             ..color = const Color(0xFFFFE9C4)
-                .withValues(alpha: 0.5 * swingT * (0.4 + (i % 6) / 10))
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8),
+                .withValues(alpha: 0.5 * swingT * (0.4 + (i % 6) / 10)),
         );
       }
     }
@@ -901,18 +904,15 @@ class _WallPainter extends CustomPainter {
     canvas.translate(-c.dx, -c.dy);
     canvas.translate(doorBox.left, doorBox.top);
     canvas.scale(doorBox.width / 512);
-    final ring = Path.combine(
-      PathOperation.difference,
-      _framePath(),
-      _leafPath(),
-    );
+    final ring = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addPath(_framePath(), Offset.zero)
+      ..addPath(_leafPath(), Offset.zero);
     canvas.save();
     canvas.translate(0, 7);
     canvas.drawPath(
       ring,
-      Paint()
-        ..color = Colors.black.withValues(alpha: 0.16 * enterOpacity)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
+      Paint()..color = Colors.black.withValues(alpha: 0.16 * enterOpacity),
     );
     canvas.restore();
     canvas.drawPath(

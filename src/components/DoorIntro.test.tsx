@@ -115,15 +115,15 @@ describe('stage transitions', () => {
 })
 
 describe('timings', () => {
-  it('signed-out totals roughly 2.2 seconds (premium cut)', () => {
+  it('signed-out totals roughly 1.75 seconds (premium, 60fps cut)', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_OUT)
-    expect(total).toBeGreaterThanOrEqual(2000)
-    expect(total).toBeLessThanOrEqual(2400)
+    expect(total).toBeGreaterThanOrEqual(1600)
+    expect(total).toBeLessThanOrEqual(1900)
   })
-  it('signed-in is compressed to roughly 1.2 seconds', () => {
+  it('signed-in is compressed to roughly 0.9 seconds', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
-    expect(total).toBeGreaterThanOrEqual(900)
-    expect(total).toBeLessThanOrEqual(1400)
+    expect(total).toBeGreaterThanOrEqual(800)
+    expect(total).toBeLessThanOrEqual(1100)
   })
   it('doorTiming picks the variant by session', () => {
     expect(doorTiming(true)).toBe(DOOR_TIMING_SIGNED_IN)

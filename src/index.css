@@ -361,7 +361,7 @@
 .nm-door-leaf {
   transform-box: fill-box;
   transform-origin: left center;
-  transition: transform 0.65s cubic-bezier(0.65, 0, 0.25, 1);
+  transition: transform 0.55s cubic-bezier(0.65, 0, 0.25, 1);
   will-change: transform;
 }
 
@@ -371,7 +371,7 @@
 
 /* Compressed swing for the signed-in (~1.2s) intro variant. */
 .nm-door-leaf-fast {
-  transition-duration: 0.35s;
+  transition-duration: 0.22s;
 }
 
 /* The knob's halo: a second amber circle behind the knob that swells
@@ -539,18 +539,16 @@
 .nm-door-dust {
   position: absolute;
   border-radius: 9999px;
-  background: radial-gradient(circle, rgb(255 233 196 / 0.95), rgb(217 154 43 / 0));
+  background: rgb(255 233 196 / 0.8);
   animation: nm-door-dust 3s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 @keyframes nm-door-letter {
-  from { opacity: 0; transform: translateY(7px); filter: blur(3px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .nm-door-letter { animation: nm-door-letter 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .nm-door-grain {
   opacity: 0.055;
-  mix-blend-mode: overlay;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 @media (prefers-reduced-motion: reduce) {
