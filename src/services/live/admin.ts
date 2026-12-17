@@ -12,7 +12,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore/lite'
-import type { AdminStats, AuditAction, AuditEntry, Listing, ListingStatus, User } from '@/types'
+import type { AdminStats, AdminTimelineData, AuditAction, AuditEntry, Listing, ListingSection, ListingStatus, User } from '@/types'
 import { ApiError } from '../errors'
 import { getDb } from '../firebase'
 import { COLLECTIONS, fromDoc, fromDocs } from './firestoreData'
@@ -99,6 +99,40 @@ export async function getStats(actorId: string): Promise<AdminStats> {
     signupsByDay,
     openReports: reportsSnap.size,
     totalAdmins: users.filter((u) => u.role === 'admin').length,
+  }
+}
+
+export async function getTimelineData(actorId: string): Promise<AdminTimelineData> {
+  await requireAdmin(actorId)
+  const [usersSnap, listingsSnap, requestsSnap, reportsSnap, bookingsSnap] = await Promise.all([
+    getDocs(usersCol()),
+    getDocs(listingsCol()),
+    getDocs(collection(getDb(), COLLECTIONS.requests)),
+    getDocs(collection(getDb(), COLLECTIONS.reports)),
+    getDocs(collection(getDb(), COLLECTIONS.serviceBookings)),
+  ])
+  type Row = Record<string, unknown> & { id: string }
+  const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
+  return {
+    users: fromDocs<Row>(usersSnap.docs).map((u) => ({
+      id: u.id, name: str(u.name) ?? 'Neighbor', role: str(u.role) ?? 'member', joinedAt: str(u.joinedAt),
+    })),
+    listings: fromDocs<Row>(listingsSnap.docs).map((l) => ({
+      id: l.id,
+      title: str(l.title) ?? 'Listing',
+      section: (str(l.section) ?? 'items') as ListingSection,
+      status: str(l.status) ?? 'active',
+      createdAt: str(l.createdAt),
+    })),
+    requests: fromDocs<Row>(requestsSnap.docs).map((r) => ({
+      id: r.id, status: str(r.status) ?? 'pending', createdAt: str(r.createdAt),
+    })),
+    reports: fromDocs<Row>(reportsSnap.docs).map((r) => ({
+      id: r.id, status: str(r.status) ?? 'open', reason: str(r.reason), createdAt: str(r.createdAt),
+    })),
+    bookings: fromDocs<Row>(bookingsSnap.docs).map((b) => ({
+      id: b.id, serviceName: str(b.serviceName), status: str(b.status) ?? 'requested', createdAt: str(b.createdAt),
+    })),
   }
 }
 

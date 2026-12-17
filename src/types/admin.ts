@@ -21,6 +21,21 @@ export interface AdminStats {
   totalAdmins: number
 }
 
+/** Minimal timestamped rows powering the Overview timeline scrubber. */
+export interface AdminTimelineData {
+  users: Array<{ id: string; name: string; role: string; joinedAt?: string }>
+  listings: Array<{
+    id: string
+    title: string
+    section: ListingSection
+    status: string
+    createdAt?: string
+  }>
+  requests: Array<{ id: string; status: string; createdAt?: string }>
+  reports: Array<{ id: string; status: string; reason?: string; createdAt?: string }>
+  bookings: Array<{ id: string; serviceName?: string; status: string; createdAt?: string }>
+}
+
 export type AuditAction =
   | 'report-dismissed'
   | 'listing-removed'

@@ -449,3 +449,88 @@
 .dark :focus-visible {
   outline-color: var(--color-terracotta-400);
 }
+
+/* Admin glass timeline dashboard — Open Door brand glass over living
+ * terracotta/amber/moss colour. Modes: colour (default), dark, plain
+ * (colour off). Scoped to .nm-admin-glass so nothing else changes. */
+.nm-admin-glass {
+  --glass-bg: rgb(255 253 249 / 0.55);
+  --glass-border: rgb(255 255 255 / 0.65);
+  --glass-shadow: 0 12px 32px rgb(94 40 21 / 0.14);
+  --glass-ink: #3a2218;
+  --glass-ink-soft: #71604e;
+  position: relative;
+  isolation: isolate;
+}
+.nm-admin-glass::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+  z-index: -1;
+  border-radius: 32px;
+  background:
+    radial-gradient(420px 260px at 8% 0%, rgb(217 154 43 / 0.5), transparent 65%),
+    radial-gradient(520px 320px at 92% 12%, rgb(164 75 45 / 0.45), transparent 65%),
+    radial-gradient(460px 300px at 55% 105%, rgb(95 139 82 / 0.4), transparent 65%),
+    linear-gradient(135deg, #f6ebdd, #f1dfc8);
+}
+.nm-admin-glass[data-glass-mode="dark"] {
+  --glass-bg: rgb(42 37 31 / 0.55);
+  --glass-border: rgb(246 235 221 / 0.22);
+  --glass-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+  --glass-ink: #f3ede4;
+  --glass-ink-soft: #c9bba9;
+}
+.nm-admin-glass[data-glass-mode="dark"]::before {
+  background:
+    radial-gradient(420px 260px at 8% 0%, rgb(217 154 43 / 0.35), transparent 65%),
+    radial-gradient(520px 320px at 92% 12%, rgb(164 75 45 / 0.5), transparent 65%),
+    radial-gradient(460px 300px at 55% 105%, rgb(58 88 51 / 0.55), transparent 65%),
+    linear-gradient(135deg, #201b16, #2c2119);
+}
+.nm-admin-glass[data-glass-mode="plain"] {
+  --glass-bg: var(--nm-surface);
+  --glass-border: rgb(58 34 24 / 0.12);
+  --glass-shadow: none;
+  --glass-ink: var(--nm-ink);
+  --glass-ink-soft: var(--nm-ink-soft);
+}
+.nm-admin-glass[data-glass-mode="plain"]::before {
+  background: transparent;
+}
+.nm-glass-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  color: var(--glass-ink);
+}
+.nm-glass-soft { color: var(--glass-ink-soft); }
+.nm-admin-glass input[type="range"].nm-playhead {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d99a2b, #a44b2d);
+  outline-offset: 4px;
+}
+.nm-admin-glass input[type="range"].nm-playhead::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #fffdf9;
+  border: 3px solid #a44b2d;
+  box-shadow: 0 4px 14px rgb(94 40 21 / 0.35);
+  cursor: grab;
+}
+.nm-admin-glass input[type="range"].nm-playhead::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fffdf9;
+  border: 3px solid #a44b2d;
+  box-shadow: 0 4px 14px rgb(94 40 21 / 0.35);
+  cursor: grab;
+}

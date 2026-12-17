@@ -1,4 +1,4 @@
-import type { AdminStats, AuditAction, AuditEntry, ListingStatus, User } from '@/types'
+import type { AdminStats, AdminTimelineData, AuditAction, AuditEntry, ListingStatus, User } from '@/types'
 import { ApiError } from './errors'
 import { clone, getStore, nextId, simulateLatency } from './store'
 import { invalidateListingsCache } from './listings'
@@ -79,6 +79,25 @@ export async function getStats(actorId: string): Promise<AdminStats> {
     openReports: store.reports.filter((r) => r.status === 'open').length,
     totalAdmins: store.users.filter((u) => u.role === 'admin').length,
   }
+}
+
+export async function getTimelineData(actorId: string): Promise<AdminTimelineData> {
+  await simulateLatency()
+  const store = getStore()
+  requireAdmin(store, actorId)
+  return clone({
+    users: store.users.map((u) => ({ id: u.id, name: u.name, role: u.role ?? 'member', joinedAt: u.joinedAt })),
+    listings: store.listings.map((l) => ({
+      id: l.id, title: l.title, section: l.section, status: l.status, createdAt: l.createdAt,
+    })),
+    requests: store.requests.map((r) => ({ id: r.id, status: r.status, createdAt: r.createdAt })),
+    reports: store.reports.map((r) => ({
+      id: r.id, status: r.status, reason: String(r.reason), createdAt: r.createdAt,
+    })),
+    bookings: store.serviceBookings.map((b) => ({
+      id: b.id, serviceName: b.serviceName, status: b.status, createdAt: b.createdAt,
+    })),
+  })
 }
 
 export async function listAudit(actorId: string, limit = 100): Promise<AuditEntry[]> {

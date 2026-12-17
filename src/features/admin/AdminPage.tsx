@@ -19,7 +19,6 @@ import {
 } from '@/services'
 import { toErrorMessage } from '@/services/errors'
 import type {
-  AdminStats,
   AuditEntry,
   Listing,
   ListingSection,
@@ -31,9 +30,9 @@ import type {
 import { SERVICE_TIME_WINDOWS } from '@/types'
 import { LISTING_SECTIONS } from '@/types'
 import { formatMoney, formatPrice } from '@/utils/money'
-import { sectionAccent } from '@/utils/sectionAccent'
 import { buildTrustHistory, calculateTrustScore } from '@/utils/trustScore'
 import { cn } from '@/utils/cn'
+import { GlassOverview } from './GlassOverview'
 
 /**
  * Admin panel (Phase 9) — /admin, admins only. The guard here is UX;
@@ -123,7 +122,7 @@ export function AdminPage() {
         ))}
       </div>
 
-      {tab === 'overview' && <OverviewTab actorId={user.id} />}
+      {tab === 'overview' && <GlassOverview actorId={user.id} />}
       {tab === 'reports' && <ReportsTab actorId={user.id} />}
       {tab === 'listings' && <ListingsTab actorId={user.id} />}
       {tab === 'users' && <UsersTab actorId={user.id} />}
@@ -183,24 +182,6 @@ function TabShell({
   return <>{children}</>
 }
 
-function StatCard({
-  label,
-  value,
-  hint,
-}: {
-  label: string
-  value: string | number
-  hint?: string
-}) {
-  return (
-    <div className="rounded-3xl border border-bark/10 bg-surface p-4">
-      <p className="text-xs font-semibold tracking-wide text-bark-light uppercase">{label}</p>
-      <p className="mt-1 font-display text-3xl font-bold text-bark">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-bark-light">{hint}</p>}
-    </div>
-  )
-}
-
 /** Bare input in the Field control style (no label shell needed here). */
 function AdminInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
@@ -211,91 +192,6 @@ function AdminInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
         props.className,
       )}
     />
-  )
-}
-
-/* ---------------- Overview ---------------- */
-
-function OverviewTab({ actorId }: { actorId: string }) {
-  const [today] = useState(() => new Date())
-  const {
-    data: stats,
-    error,
-    loading,
-  } = useAdminData<AdminStats>(() => adminApi.getStats(actorId), [actorId])
-  return (
-    <TabShell loading={loading} error={error}>
-      {stats && (
-        <div className="flex flex-col gap-6">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-            <StatCard
-              label="Users"
-              value={stats.totalUsers}
-              hint={`${stats.signupsThisWeek} new this week`}
-            />
-            <StatCard
-              label="Listings"
-              value={stats.totalListings}
-              hint={`${stats.activeListings} active`}
-            />
-            <StatCard label="Active deals" value={stats.activeDeals} hint="Approved or out now" />
-            <StatCard label="Open reports" value={stats.openReports} />
-            <StatCard label="Admins" value={stats.totalAdmins} />
-            <StatCard label="Signups this week" value={stats.signupsThisWeek} hint="Last 7 days" />
-          </div>
-
-          <section className="rounded-3xl border border-bark/10 bg-surface p-5">
-            <h2 className="font-display text-lg font-bold text-bark">Listings by section</h2>
-            <div className="mt-4 flex flex-col gap-3">
-              {LISTING_SECTIONS.map((section) => {
-                const count = stats.listingsBySection[section]
-                const max = Math.max(1, ...Object.values(stats.listingsBySection))
-                return (
-                  <div key={section} className="flex items-center gap-3">
-                    <span className="w-32 shrink-0 text-sm text-bark-light">
-                      {SECTION_LABEL[section]}
-                    </span>
-                    <div className="h-3 flex-1 overflow-hidden rounded-full bg-bark/10">
-                      <div
-                        className={cn('h-full rounded-full', sectionAccent(section).solid)}
-                        style={{ width: `${(count / max) * 100}%` }}
-                      />
-                    </div>
-                    <span className="w-8 text-right text-sm font-semibold text-bark">{count}</span>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-
-          <section className="rounded-3xl border border-bark/10 bg-surface p-5">
-            <h2 className="font-display text-lg font-bold text-bark">Signups — last 7 days</h2>
-            <div
-              className="mt-4 flex h-28 items-end gap-2"
-              role="img"
-              aria-label="Signup counts per day"
-            >
-              {stats.signupsByDay.map((count, i) => {
-                const max = Math.max(1, ...stats.signupsByDay)
-                const day = new Date(today.getTime() - (6 - i) * 24 * 3600 * 1000)
-                return (
-                  <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                    <span className="text-xs font-semibold text-bark">{count}</span>
-                    <div
-                      className="w-full rounded-t-xl bg-terracotta-500"
-                      style={{ height: `${Math.max(6, (count / max) * 72)}px` }}
-                    />
-                    <span className="text-[11px] text-bark-light">
-                      {day.toLocaleDateString(undefined, { weekday: 'narrow' })}
-                    </span>
-                  </div>
-                )
-              })}
-            </div>
-          </section>
-        </div>
-      )}
-    </TabShell>
   )
 }
 
