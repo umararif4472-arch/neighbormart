@@ -159,11 +159,11 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () async {}, onComplete: () => completed = true),
     );
-    // Signed-out gate is ~600 ms and the swing runs 700 ms:
+    // Signed-out gate is ~450 ms and the swing runs 650 ms:
     // not done at 1.1 s…
     await tester.pump(const Duration(milliseconds: 1100));
     expect(completed, isFalse);
-    // …but gate + swing + zoom + settle (~2.5 s total) lands.
+    // …but gate + swing + zoom + settle (~2.15 s total) lands.
     final rest = await pumpUntil(tester, () => completed, maxMs: 3000);
     expect(completed, isTrue);
     expect(rest, lessThan(2200));
@@ -180,9 +180,9 @@ void main() {
     );
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 4000);
     expect(completed, isTrue);
-    // Gate ~600 + swing 700 + zoom 900 + settle 300 ≈ 2.5 s.
-    expect(elapsed, greaterThanOrEqualTo(2200));
-    expect(elapsed, lessThanOrEqualTo(3200));
+    // Gate ~450 + swing 650 + zoom 800 + settle 250 ≈ 2.15 s premium cut.
+    expect(elapsed, greaterThanOrEqualTo(1900));
+    expect(elapsed, lessThanOrEqualTo(2700));
   });
 
   testWidgets('tap skips the choreography', (tester) async {

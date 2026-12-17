@@ -111,11 +111,11 @@ class _DoorIntroState extends State<DoorIntro>
   // After the gate, one choreography controller runs
   // swing → zoom → settle: 700 + 900 + 300 signed out,
   // 350 + 450 + 150 signed in.
-  int get _enterMs => widget.signedIn ? 320 : 500;
-  int get _minWaitMs => widget.signedIn ? 100 : 600;
-  int get _swingMs => widget.signedIn ? 350 : 700;
-  int get _zoomMs => widget.signedIn ? 450 : 900;
-  int get _settleMs => widget.signedIn ? 150 : 300;
+  int get _enterMs => widget.signedIn ? 300 : 450;
+  int get _minWaitMs => widget.signedIn ? 100 : 450;
+  int get _swingMs => widget.signedIn ? 300 : 650;
+  int get _zoomMs => widget.signedIn ? 400 : 800;
+  int get _settleMs => widget.signedIn ? 150 : 250;
   int get _choreoMs => _swingMs + _zoomMs + _settleMs;
 
   late final AnimationController _enter = AnimationController(
@@ -128,7 +128,7 @@ class _DoorIntroState extends State<DoorIntro>
   );
   late final AnimationController _choreo = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1900),
+    duration: const Duration(milliseconds: 1700),
   );
   late final AnimationController _fade = AnimationController(
     vsync: this,
@@ -404,7 +404,8 @@ class _DoorIntroState extends State<DoorIntro>
   Widget build(BuildContext context) {
     if (_completed) return widget.child;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final wallColor = dark ? AppColors.darkCanvas : AppColors.terracottaDark;
+    // Premium cut: deep door-dark wall in both modes (gradient in painter).
+    final wallColor = const Color(0xFF2A140A);
     return AnimatedBuilder(
       animation: Listenable.merge([_enter, _pulse, _choreo, _fade]),
       builder: (context, _) {
@@ -436,9 +437,9 @@ class _DoorIntroState extends State<DoorIntro>
     // -- Door geometry -------------------------------------------------
     final doorSize = math.min(248.0, size.width * 0.68);
     final taglineStyle = Theme.of(context).textTheme.titleMedium?.copyWith(
-      fontSize: 17,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0.2,
+      fontSize: 15,
+      fontWeight: FontWeight.w500,
+      letterSpacing: 2.4,
       color: AppColors.cream,
     );
     // Reserve the tagline's real height (it wraps at large text
@@ -453,7 +454,7 @@ class _DoorIntroState extends State<DoorIntro>
     )..layout(maxWidth: size.width);
     final taglineHeight = taglinePainter.height;
     taglinePainter.dispose();
-    final columnHeight = doorSize + 26 + taglineHeight + 14 + 56;
+    final columnHeight = doorSize + 26 + 34 + taglineHeight + 14 + 56;
     final availTop = mq.padding.top;
     final availHeight = math.max(0.0, size.height - mq.padding.vertical);
     final doorTop = availTop + math.max(0.0, (availHeight - columnHeight) / 2);
@@ -596,6 +597,20 @@ class _DoorIntroState extends State<DoorIntro>
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Opacity(
+                    opacity: taglineOpacity,
+                    child: const Text(
+                      'NEIGHBORMART',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 5.2,
+                        color: AppColors.cream,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   Opacity(
                     opacity: taglineOpacity,
                     child: Text(
@@ -749,7 +764,23 @@ class _WallPainter extends CustomPainter {
       Path()..addRect(screenRect),
       hole,
     );
-    canvas.drawPath(wall, Paint()..color = wallColor);
+    canvas.drawPath(
+      wall,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0, -0.08),
+          radius: 0.95,
+          colors: [Color(0xFF4A2413), Color(0xFF2A140A), Color(0xFF140905)],
+          stops: [0, 0.45, 1],
+        ).createShader(screenRect),
+    );
+    // Subtle film grain: deterministic micro-dots, very low alpha.
+    final grain = Paint()..color = Colors.white.withValues(alpha: 0.028);
+    for (var i = 0; i < 260; i++) {
+      final gx = (i * 197) % screenSize.width.toInt();
+      final gy = (i * 311) % screenSize.height.toInt();
+      canvas.drawCircle(Offset(gx.toDouble(), gy.toDouble()), 0.7, grain);
+    }
 
     // Ambient halo on the wall around the door — stronger in
     // dark mode, growing as the door opens and light gets out.
@@ -818,6 +849,45 @@ class _WallPainter extends CustomPainter {
             ],
           ).createShader(spillRect),
       );
+    }
+
+    // Thin seam of warm light at the leaf's opening (right) edge:
+    // a hairline before the swing, blooming wider as it opens.
+    final seamW = 1.6 + 22 * swingT;
+    final seamRect = Rect.fromLTWH(
+      holeRect.right - 1,
+      holeRect.top + holeRect.height * 0.16,
+      seamW,
+      holeRect.height * 0.84,
+    );
+    canvas.drawRect(
+      seamRect,
+      Paint()
+        ..shader = LinearGradient(
+          colors: [
+            const Color(0xFFFFE9C4).withValues(alpha: 0.55 + 0.4 * swingT),
+            AppColors.brandAmber.withValues(alpha: 0.28 * swingT),
+            AppColors.brandAmber.withValues(alpha: 0),
+          ],
+        ).createShader(seamRect)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2),
+    );
+    // Dust motes drifting in the doorway light.
+    if (swingT > 0.02) {
+      for (var i = 0; i < 26; i++) {
+        final dx = holeRect.left + ((i * 37) % 92 + 4) / 100 * holeRect.width * 1.25;
+        final dy = holeRect.top +
+            (((i * 53) % 88 + 6) / 100 * holeRect.height) -
+            swingT * 14 * ((i % 5) + 1) / 3;
+        canvas.drawCircle(
+          Offset(dx, dy),
+          1.1 + (i % 3) * 0.7,
+          Paint()
+            ..color = const Color(0xFFFFE9C4)
+                .withValues(alpha: 0.5 * swingT * (0.4 + (i % 6) / 10))
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 0.8),
+        );
+      }
     }
 
     // The kit frame as a ring around the hole (outer arch minus

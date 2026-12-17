@@ -115,10 +115,10 @@ describe('stage transitions', () => {
 })
 
 describe('timings', () => {
-  it('signed-out totals roughly three seconds', () => {
+  it('signed-out totals roughly 2.2 seconds (premium cut)', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_OUT)
-    expect(total).toBeGreaterThanOrEqual(2500)
-    expect(total).toBeLessThanOrEqual(3100)
+    expect(total).toBeGreaterThanOrEqual(2000)
+    expect(total).toBeLessThanOrEqual(2400)
   })
   it('signed-in is compressed to roughly 1.2 seconds', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)

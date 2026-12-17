@@ -25,8 +25,10 @@ import { cn } from '@/utils/cn'
  *    in the last stretch. At the end the plain app renders with NO
  *    wrapper transform at all — no jump, flicker or second reveal.
  *
- * Signed-in sessions (AppContext has a user at ready) get a
- * compressed ~1.2s version; signed-out gets the full ~2.7–3.0s.
+ * Signed-in sessions get a compressed ~1.05s version; signed-out
+ * gets the full premium ~2.2s: deep door-dark wall, a thin seam of
+ * warm light at the leaf edge, dust motes in the spill, letterspaced
+ * tagline, subtle film grain, then the zoom through the doorway.
  * Tap/click (or Enter/Space/Escape) skips to the end fade. After 8s
  * of loading a friendly "taking longer" line appears; a hydration
  * failure swaps in a retry. prefers-reduced-motion gets a static
@@ -36,6 +38,15 @@ import { cn } from '@/utils/cn'
 
 const SEEN_KEY = 'nm-door-seen'
 const SLOW_MS = 8000
+// Deterministic dust motes drifting in the doorway light (no Math.random
+// in render — stable SSR + no layout thrash).
+const DUST = Array.from({ length: 26 }, (_, i) => ({
+  left: ((i * 37) % 92) + 4,
+  top: ((i * 53) % 88) + 6,
+  size: 1.5 + ((i * 7) % 3),
+  delay: (i % 9) * 0.35,
+  dur: 2.6 + (i % 5) * 0.7,
+}))
 
 export type DoorStage = 'enter' | 'open' | 'zoom' | 'exit' | 'gone'
 
@@ -51,15 +62,15 @@ export interface DoorTiming {
 }
 
 export const DOOR_TIMING_SIGNED_OUT: DoorTiming = {
-  minShowMs: 1100,
+  minShowMs: 700,
   swingMs: 650,
-  zoomMs: 950,
+  zoomMs: 850,
   exitMs: 450,
 }
 export const DOOR_TIMING_SIGNED_IN: DoorTiming = {
-  minShowMs: 350,
+  minShowMs: 300,
   swingMs: 250,
-  zoomMs: 550,
+  zoomMs: 500,
   exitMs: 350,
 }
 
@@ -355,9 +366,16 @@ export function DoorIntro({ children }: { children: ReactNode }) {
           viewBox={`0 0 ${viewport.w} ${viewport.h}`}
           preserveAspectRatio="none"
         >
+          <defs>
+            <radialGradient id="nm-wall-grad" cx="50%" cy="46%" r="75%">
+              <stop offset="0%" stopColor="#4A2413" />
+              <stop offset="45%" stopColor="#2A140A" />
+              <stop offset="100%" stopColor="#140905" />
+            </radialGradient>
+          </defs>
           <path
             fillRule="evenodd"
-            className="nm-door-wall-fill"
+            fill="url(#nm-wall-grad)"
             d={`M 0 0 H ${viewport.w} V ${viewport.h} H 0 Z ${doorwayPath(g)}`}
           />
         </svg>
@@ -410,6 +428,59 @@ export function DoorIntro({ children }: { children: ReactNode }) {
           </svg>
         </div>
 
+        {/* Thin seam of warm light at the leaf's opening edge — the
+            first premium cue, widening into bloom as the door swings. */}
+        {!reduced && (
+          <div
+            aria-hidden
+            data-door-seam="true"
+            className="pointer-events-none absolute"
+            style={{
+              left: g.doorwayLeft + g.doorwayWidth - 1,
+              top: g.doorwayTop + g.doorwayRadius * 0.35,
+              width: opening ? 26 : 2,
+              height: g.doorwayHeight - g.doorwayRadius * 0.35,
+              background:
+                'linear-gradient(to right, rgb(255 233 196 / 0.95), rgb(217 154 43 / 0.35) 45%, transparent)',
+              filter: 'blur(1px)',
+              opacity: exiting ? 0 : opening ? 0.95 : 0.8,
+              transition: `width ${run.swingMs}ms cubic-bezier(0.65, 0, 0.25, 1), opacity 400ms ease`,
+            }}
+          />
+        )}
+        {/* Dust motes in the light spill. */}
+        {!reduced && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute overflow-hidden"
+            style={{
+              left: g.doorwayLeft - g.doorwayWidth * 0.35,
+              top: g.doorwayTop,
+              width: g.doorwayWidth * 1.7,
+              height: g.doorwayHeight,
+              opacity: opening ? 1 : 0.35,
+              transition: 'opacity 700ms ease',
+            }}
+          >
+            {DUST.map((d, i) => (
+              <span
+                key={i}
+                className="nm-door-dust"
+                style={{
+                  left: `${d.left}%`,
+                  top: `${d.top}%`,
+                  width: d.size,
+                  height: d.size,
+                  animationDelay: `${d.delay}s`,
+                  animationDuration: `${d.dur}s`,
+                }}
+              />
+            ))}
+          </div>
+        )}
+        {/* Subtle film grain over the wall. */}
+        <div aria-hidden className="nm-door-grain pointer-events-none absolute inset-0" />
+
         {/* Tagline + status under the door, fading as it opens. */}
         <div
           className={cn(
@@ -418,11 +489,26 @@ export function DoorIntro({ children }: { children: ReactNode }) {
           )}
           style={{ top: g.doorBoxTop + g.doorBoxSize + 24 }}
         >
-          <div className={cn(!reduced && 'nm-fade-up')} style={{ animationDelay: '0.3s' }}>
-            <p className="font-display text-xl font-semibold text-brand-cream sm:text-2xl">
-              {APP_TAGLINE}
+          <div className={cn(!reduced && 'nm-fade-up')} style={{ animationDelay: '0.15s' }}>
+            <p className="font-display text-[13px] font-semibold tracking-[0.42em] text-brand-cream/90 uppercase">
+              Neighbor<span className="text-brand-amber">Mart</span>
             </p>
           </div>
+          <p
+            aria-label={APP_TAGLINE}
+            className="font-display text-base font-medium tracking-[0.18em] text-brand-cream sm:text-lg"
+          >
+            {APP_TAGLINE.split('').map((ch, i) => (
+              <span
+                key={i}
+                aria-hidden
+                className={cn('inline-block', !reduced && 'nm-door-letter')}
+                style={{ animationDelay: `${0.35 + i * 0.035}s` }}
+              >
+                {ch === ' ' ? '\u00A0' : ch}
+              </span>
+            ))}
+          </p>
           {failed ? (
             <div className="flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
               <p className="max-w-xs text-sm text-brand-cream/85">
