@@ -366,7 +366,7 @@
 .nm-cine-word span {
   display: inline-block;
   transform: translateY(115%);
-  animation: nm-cine-up calc(1s * var(--sp)) calc((3.1s + var(--k) * 0.05s) * var(--sp)) var(--cine-e) forwards;
+  animation: nm-cine-up calc(0.5s * var(--sp)) calc((3.45s + var(--k) * 0.03s) * var(--sp)) var(--cine-e) forwards;
   will-change: transform;
 }
 .nm-cine-word .nm-cine-word-accent { color: #e08a62; }
@@ -376,7 +376,7 @@
   margin: 6px 0 14px;
   background: linear-gradient(90deg, transparent, var(--cine-gold), transparent);
   transform: scaleX(0);
-  animation: nm-cine-rule calc(1.3s * var(--sp)) calc(3.7s * var(--sp)) var(--cine-e) forwards;
+  animation: nm-cine-rule calc(0.55s * var(--sp)) calc(3.9s * var(--sp)) var(--cine-e) forwards;
 }
 .nm-cine-tag {
   font-size: 11px;
@@ -385,7 +385,7 @@
   color: var(--cine-gold);
   opacity: 0;
   text-align: center;
-  animation: nm-cine-fadein calc(1s * var(--sp)) calc(3.9s * var(--sp)) forwards;
+  animation: nm-cine-fadein calc(0.45s * var(--sp)) calc(4s * var(--sp)) forwards;
 }
 .nm-cine-lede {
   font-family: Georgia, 'Times New Roman', serif;
@@ -396,41 +396,72 @@
   text-align: center;
   opacity: 0;
   transform: translateY(10px);
-  animation: nm-cine-rise calc(1s * var(--sp)) calc(4.1s * var(--sp)) var(--cine-e) forwards;
+  animation: nm-cine-rise calc(0.4s * var(--sp)) calc(4.1s * var(--sp)) var(--cine-e) forwards;
 }
-.nm-cine-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px;
-  width: 100%;
-  margin-top: 30px;
+
+/* Four category arches open the story, then converge into the
+   main doorway (Umar, 2026-12-18). Transform/opacity only. */
+.nm-cine-arches {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
 }
-.nm-cine-card {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid rgba(232, 196, 138, 0.28);
-  border-radius: 96px 96px 14px 14px;
-  padding: 38px 10px 20px;
-  text-align: center;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.015));
-  opacity: 0;
-  transform: translateY(46px);
-  animation: nm-cine-rise calc(1s * var(--sp)) calc((4.2s + var(--i) * 0.14s) * var(--sp)) var(--cine-e) forwards;
+.nm-cine-arch-slot {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 76px;
+  margin: -86px 0 0 -38px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  transform: translateX(var(--dx));
+  animation: nm-cine-converge calc(0.75s * var(--sp)) calc(1.6s * var(--sp)) var(--cine-e) forwards;
   will-change: transform, opacity;
 }
-.nm-cine-card::before {
-  content: '';
+.nm-cine-arch {
+  position: relative;
+  width: 76px;
+  height: 116px;
+  border: 1px solid rgba(232, 196, 138, 0.55);
+  border-radius: 38px 38px 6px 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(38px);
+  animation: nm-cine-rise calc(0.7s * var(--sp)) calc((0.1s + var(--i) * 0.16s) * var(--sp)) var(--cine-e) forwards;
+  will-change: transform, opacity;
+}
+.nm-cine-arch-glow {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.3s;
-  background: radial-gradient(170px circle at var(--mx, 50%) var(--my, 30%), rgba(232, 196, 138, 0.28), transparent 70%);
+  background: radial-gradient(ellipse at 50% 92%, #fff1d6, #f2a257 48%, #7d3820 92%);
+  animation: nm-cine-fadein calc(0.8s * var(--sp)) calc((0.55s + var(--i) * 0.16s) * var(--sp)) forwards;
 }
-.nm-cine-card:hover::before { opacity: 1; }
-.nm-cine-card small { display: block; font-size: 10px; letter-spacing: 0.3em; color: var(--cine-gold); margin-bottom: 8px; }
-.nm-cine-card-emoji { display: block; font-size: 30px; margin-bottom: 8px; }
-.nm-cine-card b { display: block; font-family: Georgia, serif; font-weight: 400; font-size: 17px; }
-.nm-cine-card i { display: block; font-style: normal; font-size: 11px; color: #b49b8d; margin-top: 4px; }
+.nm-cine-arch-emoji {
+  position: relative;
+  font-size: 28px;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+}
+.nm-cine-arch-label {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  color: var(--cine-gold);
+  opacity: 0;
+  animation: nm-cine-fadein calc(0.6s * var(--sp)) calc((0.45s + var(--i) * 0.16s) * var(--sp)) forwards;
+}
+@keyframes nm-cine-converge {
+  0% { transform: translateX(var(--dx)) scale(1); opacity: 1; }
+  72% { opacity: 1; }
+  100% { transform: translateX(0) scale(0.82); opacity: 0; }
+}
 .nm-cine-portal {
   position: absolute;
   z-index: 3;
@@ -440,7 +471,7 @@
   height: 290px;
   margin: -145px 0 0 -100px;
   pointer-events: none;
-  animation: nm-cine-zoom calc(1.2s * var(--sp)) calc(2.3s * var(--sp)) cubic-bezier(0.7, 0, 0.84, 0) forwards;
+  animation: nm-cine-zoom calc(0.75s * var(--sp)) calc(3.15s * var(--sp)) cubic-bezier(0.7, 0, 0.84, 0) forwards;
   will-change: transform, opacity;
 }
 .nm-cine-portal-in {
@@ -450,7 +481,12 @@
   border-radius: 100px 100px 4px 4px;
   clip-path: inset(0 49.6% 0 49.6%);
   background: radial-gradient(ellipse at 50% 90%, #fff1d6, #f2a257 45%, #7d3820 90%);
-  animation: nm-cine-open calc(1.3s * var(--sp)) calc(0.9s * var(--sp)) var(--cine-e) forwards;
+  /* Hidden until the arches converge — the centre sliver must
+     not show as a stray line during the opening phase. */
+  opacity: 0;
+  animation:
+    nm-cine-open calc(0.75s * var(--sp)) calc(2.35s * var(--sp)) var(--cine-e) forwards,
+    nm-cine-fadein calc(0.01s * var(--sp)) calc(2.35s * var(--sp)) forwards;
 }
 .nm-cine-portal-outline {
   position: absolute;
@@ -458,7 +494,7 @@
   border: 1px solid var(--cine-gold);
   border-radius: 107px 107px 8px 8px;
   opacity: 0;
-  animation: nm-cine-fadein calc(0.8s * var(--sp)) calc(1.4s * var(--sp)) forwards;
+  animation: nm-cine-fadein calc(0.5s * var(--sp)) calc(2.7s * var(--sp)) forwards;
 }
 .nm-cine-line {
   position: absolute;
@@ -471,8 +507,8 @@
   box-shadow: 0 0 26px 7px rgba(255, 190, 110, 0.75);
   transform: scaleY(0);
   animation:
-    nm-cine-grow calc(0.9s * var(--sp)) calc(0.1s * var(--sp)) var(--cine-e) forwards,
-    nm-cine-off calc(0.4s * var(--sp)) calc(1.3s * var(--sp)) forwards;
+    nm-cine-grow calc(0.5s * var(--sp)) calc(2.1s * var(--sp)) var(--cine-e) forwards,
+    nm-cine-off calc(0.3s * var(--sp)) calc(2.75s * var(--sp)) forwards;
 }
 .nm-cine-dust {
   position: absolute;
@@ -519,12 +555,12 @@
 }
 /* Reduced motion: his end state, static, plain cross-fade. */
 .nm-cine-static .nm-cine-portal,
+.nm-cine-static .nm-cine-arches,
 .nm-cine-static .nm-cine-skip { display: none; }
 .nm-cine-static .nm-cine-word span,
 .nm-cine-static .nm-cine-rule,
 .nm-cine-static .nm-cine-tag,
-.nm-cine-static .nm-cine-lede,
-.nm-cine-static .nm-cine-card {
+.nm-cine-static .nm-cine-lede {
   animation: none;
   opacity: 1;
   transform: none;

@@ -5,8 +5,9 @@
  * runs in a node environment, so coverage is at two levels:
  *  - SSR (react-dom/server): the wrapped page is present beneath the
  *    splash from the first render, unscaled; the splash renders his
- *    portal, serif wordmark letters, gold rule, tagline and four
- *    arched section cards.
+ *    four category arches that start the story and converge
+ *    into the portal, serif wordmark letters, gold rule and
+ *    tagline (Umar, 2026-12-18).
  *  - Pure helpers exported from DoorIntro: the session/?nointro
  *    replay gate, signed-in/out timings, stage transitions.
  */
@@ -47,8 +48,10 @@ describe('DoorIntro SSR — real page beneath a simple splash', () => {
     expect(html).not.toContain('splash-door')
     expect(html).toContain('data-door-rule="true"')
     expect(html).toContain('Borrow · Rent · Buy · Sell')
-    expect(html).toContain('Items &amp; Tools')
+    expect(html).toContain('data-door-arches="true"')
+    expect(html).toContain('Vehicles')
     expect(html).toContain('Arenas')
+    expect(html).not.toContain('nm-cine-card')
     expect(html.indexOf('data-door-destination')).toBeLessThan(html.indexOf('REAL PAGE MARKER'))
     expect(html).toContain('Everything behind the door')
     // His dust motes and letter spans are present by design.
@@ -90,12 +93,12 @@ describe('stage transitions', () => {
 })
 
 describe('timings', () => {
-  it("signed-out totals 6 seconds (Umar's full sequence)", () => {
-    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(6000)
+  it("signed-out totals ~4.85 seconds (arches converge into door)", () => {
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(4850)
   })
   it('signed-in is compressed to 0.55x', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
-    expect(total).toBe(3430)
+    expect(total).toBe(2775)
   })
   it('doorTiming picks the variant by session', () => {
     expect(doorTiming(true)).toBe(DOOR_TIMING_SIGNED_IN)

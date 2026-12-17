@@ -8,7 +8,13 @@ import { APP_TAGLINE } from '@/config'
  * 2026-12-18): dark stage, a thin line of light splits open
  * into an arched doorway of warm glow and floating dust, the
  * camera zooms through, the serif wordmark reveals letter by
- * letter, then four arched section cards rise in.
+ * letter with the gold rule and tagline.
+ *
+ * Umar, 2026-12-18: the four category cards dumped AFTER the
+ * door made no sense — instead they now START the story: four
+ * small arched category doors rise and glow first, then
+ * converge into the one main doorway, which opens and zooms
+ * through to the wordmark. One integrated sequence.
  *
  * Adaptations are integration/performance only: Replay button
  * removed (this is a splash), rule animates scaleX instead of
@@ -17,8 +23,7 @@ import { APP_TAGLINE } from '@/config'
  * and a subtle tap-to-skip hint is added. Visuals, text and
  * timing are his.
  *
- * Signed-out total 6.0s (his full sequence); signed-in
- * compressed to 0.55x. Tap/click (or Enter/Space/Escape)
+ * Signed-out total ~4.85s; signed-in compressed to 0.55x. Tap/click (or Enter/Space/Escape)
  * skips straight to the fade. Slow loads hold the settled
  * splash (8s note); a hydration failure swaps in a retry.
  * prefers-reduced-motion: static end state, plain cross-fade.
@@ -38,8 +43,8 @@ export interface DoorTiming {
   exitMs: number
 }
 
-export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 5600, exitMs: 400 }
-export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 3080, exitMs: 350 }
+export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 4500, exitMs: 350 }
+export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 2475, exitMs: 300 }
 
 export function doorTiming(signedIn: boolean): DoorTiming {
   return signedIn ? DOOR_TIMING_SIGNED_IN : DOOR_TIMING_SIGNED_OUT
@@ -93,11 +98,14 @@ function markSeen() {
   }
 }
 
-const CINE_CARDS = [
-  { n: '01', emoji: '🧰', title: 'Items & Tools', sub: 'Borrow, rent, buy' },
-  { n: '02', emoji: '🚗', title: 'Vehicles', sub: 'Cars and bikes' },
-  { n: '03', emoji: '🏠', title: 'Properties', sub: 'Rent or buy homes' },
-  { n: '04', emoji: '🏟️', title: 'Arenas', sub: 'Grounds and halls' },
+
+/** The four sections as small arched doors that open the story
+ *  and converge into the main doorway (Umar, 2026-12-18). */
+const CINE_ARCHES = [
+  { emoji: '🧰', label: 'Items' },
+  { emoji: '🚗', label: 'Vehicles' },
+  { emoji: '🏠', label: 'Properties' },
+  { emoji: '🏟️', label: 'Arenas' },
 ]
 
 /** Deterministic dust motes (his JS used Math.random; fixed
@@ -215,6 +223,22 @@ export function DoorIntro({ children }: { children: ReactNode }) {
           } as React.CSSProperties
         }
       >
+        <div className="nm-cine-arches" aria-hidden data-door-arches="true">
+          {CINE_ARCHES.map((arch, i) => (
+            <div
+              key={arch.label}
+              className="nm-cine-arch-slot"
+              style={{ '--i': i, '--dx': `${(i - 1.5) * 84}px` } as React.CSSProperties}
+            >
+              <div className="nm-cine-arch">
+                <div className="nm-cine-arch-glow" />
+                <span className="nm-cine-arch-emoji">{arch.emoji}</span>
+              </div>
+              <span className="nm-cine-arch-label">{arch.label}</span>
+            </div>
+          ))}
+        </div>
+
         <div className="nm-cine-portal" aria-hidden data-door-portal="true">
           <div className="nm-cine-portal-in">
             {CINE_DUST.map((d, i) => (
@@ -250,27 +274,6 @@ export function DoorIntro({ children }: { children: ReactNode }) {
           <div className="nm-cine-rule" aria-hidden data-door-rule="true" />
           <div className="nm-cine-tag">Borrow · Rent · Buy · Sell</div>
           <p className="nm-cine-lede">{APP_TAGLINE}</p>
-          <div className="nm-cine-grid">
-            {CINE_CARDS.map((card, i) => (
-              <div
-                key={card.n}
-                className="nm-cine-card"
-                style={{ '--i': i } as React.CSSProperties}
-                onPointerMove={(e) => {
-                  const r = e.currentTarget.getBoundingClientRect()
-                  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
-                  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)
-                }}
-              >
-                <small>{card.n}</small>
-                <span className="nm-cine-card-emoji" aria-hidden>
-                  {card.emoji}
-                </span>
-                <b>{card.title}</b>
-                <i>{card.sub}</i>
-              </div>
-            ))}
-          </div>
           {failed ? (
             <div
               className="mt-8 flex flex-col items-center gap-3"

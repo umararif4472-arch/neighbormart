@@ -11,13 +11,18 @@ import '../../../core/config.dart';
 /// redesign). A thin line of light grows on the dark stage,
 /// splits open into an arched portal full of warm glow and
 /// drifting dust, the camera zooms through it, then the serif
-/// wordmark rises letter by letter, a gold rule draws out, the
-/// tag and lede fade in, and four arched category cards rise.
+/// wordmark rises letter by letter, a gold rule draws out, and
+/// the tag and lede fade in.
 ///
-/// Choreography is authored on the signed-out 5600 ms timeline
-/// (the HTML timings in ms); signed-in compresses the same
-/// fractions to 0.55x (3080 ms). Exit fade: 400 ms signed out,
-/// 350 ms signed in. The real destination is mounted beneath
+/// Umar, 2026-12-18: the four category cards dumped AFTER the
+/// door made no sense — instead they now START the story: four
+/// small arched category doors rise and glow first, then
+/// converge into the one main doorway, which opens and zooms
+/// through to the wordmark. One integrated sequence.
+///
+/// Choreography is authored on the signed-out 4500 ms timeline;
+/// signed-in compresses the same fractions to 0.55x (2475 ms).
+/// Exit fade: 350 ms signed out, 300 ms signed in. The real destination is mounted beneath
 /// from frame 0, unscaled and input-blocked, and revealed by
 /// the whole-splash fade. Tap skips straight to the fade. Slow
 /// loads hold the settled end state (8 s note); a bootstrap
@@ -30,8 +35,7 @@ import '../../../core/config.dart';
 /// transform/opacity/clip animation, RepaintBoundary layers,
 /// no blur or grain blend (the HTML film grain and the line's
 /// box-shadow glow become a painted gradient glow), and the
-/// card cursor-spotlight hover is dropped (no cursor on a
-/// splash). No Replay button — this is a splash, not a demo.
+/// No Replay button — this is a splash, not a demo.
 class DoorIntro extends StatefulWidget {
   /// Runs the app's real bootstrap. Called on mount and again if
   /// the user taps Retry after a failure.
@@ -69,7 +73,6 @@ const _fg = Color(0xFFF5E9E0);
 const _gold = Color(0xFFE8C48A);
 const _mart = Color(0xFFE08A62);
 const _ledeColor = Color(0xFFD9C3B3);
-const _cardSub = Color(0xFFB49B8D);
 const _serif = 'Georgia';
 const _serifFallback = ['Times New Roman', 'serif'];
 
@@ -83,10 +86,10 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// The choreography is authored on this timeline (the HTML
   /// delays/durations in ms). Signed-in runs the same fractions
   /// in 0.55x the time.
-  static const _timelineMs = 5600;
+  static const _timelineMs = 4500;
 
-  int get _holdMs => widget.signedIn ? 3080 : _timelineMs;
-  int get _exitMs => widget.signedIn ? 350 : 400;
+  int get _holdMs => widget.signedIn ? 2475 : _timelineMs;
+  int get _exitMs => widget.signedIn ? 300 : 350;
 
   late final AnimationController _enter = AnimationController(
     vsync: this,
@@ -94,7 +97,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   );
   late final AnimationController _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 400),
+    duration: const Duration(milliseconds: 350),
   );
 
   bool _ready = false;
@@ -108,13 +111,13 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   Timer? _holdTimer;
   Timer? _slowTimer;
 
-  /// Position on the authored 5600 ms timeline, whatever the
+  /// Position on the authored 4500 ms timeline, whatever the
   /// wall-clock compression. Reduced motion parks the
   /// controller at 1, i.e. the static end state.
   double get _tMs => _enter.value * _timelineMs;
 
   /// Eased progress of one motion authored as [startMs]..[endMs]
-  /// on the 5600 ms timeline.
+  /// on the 4500 ms timeline.
   double _seg(double startMs, double endMs, [Curve curve = _ease]) {
     final raw = ((_tMs - startMs) / (endMs - startMs)).clamp(0.0, 1.0);
     return curve.transform(raw);
@@ -271,6 +274,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                         fit: StackFit.expand,
                         children: [
                           _content(context),
+                          _arches(),
                           _portal(),
                           if (_failed || _slow) _statusOverlay(context),
                         ],
@@ -286,7 +290,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     );
   }
 
-  /// Wordmark, rule, tag, lede and the four arched cards —
+  /// Wordmark, rule, tag and lede —
   /// `.content` (max-width 420) centred on the stage, scrollable
   /// so small screens and large text never overflow.
   Widget _content(BuildContext context) {
@@ -316,8 +320,6 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                         _tag(),
                         const SizedBox(height: 14),
                         _lede(),
-                        SizedBox(height: compact ? 20 : 30),
-                        _cardGrid(compact),
                       ],
                     ),
                   ),
@@ -331,8 +333,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   }
 
   /// `.word`: Georgia 42px, letters rise from translateY(115%)
-  /// inside an overflow-hidden mask, staggered 50 ms from
-  /// 3.1 s; "Mart" in #e08a62.
+  /// inside an overflow-hidden mask, staggered 30 ms from
+  /// 3.45 s; "Mart" in #e08a62.
   Widget _wordmark() {
     const word = 'NeighborMart';
     return Semantics(
@@ -352,7 +354,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                     FractionalTranslation(
                       translation: Offset(
                         0,
-                        1.15 * (1 - _seg(3100 + k * 50, 4100 + k * 50)),
+                        1.15 * (1 - _seg(3450 + k * 30, 3950 + k * 30)),
                       ),
                       child: Text(
                         word[k],
@@ -375,10 +377,10 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   }
 
   /// `.rule`: 1px gold gradient line drawing out to 220px from
-  /// 3.7 s (scaleX instead of width — transform only).
+  /// 3.9 s (scaleX instead of width — transform only).
   Widget _rule() {
     return Transform.scale(
-      scaleX: _seg(3700, 5000),
+      scaleX: _seg(3900, 4450),
       child: Container(
         width: 220,
         height: 1,
@@ -392,10 +394,10 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   }
 
   /// `.tag`: 11px, letter-spacing .34em, gold, fades in from
-  /// 3.9 s.
+  /// 4.0 s.
   Widget _tag() {
     return Opacity(
-      opacity: _seg(3900, 4900, Curves.ease),
+      opacity: _seg(4000, 4450, Curves.ease),
       child: const FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
@@ -414,7 +416,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// `.lede`: italic Georgia 19px #d9c3b3, rises 10px from
   /// 4.1 s.
   Widget _lede() {
-    final t = _seg(4100, 5100);
+    final t = _seg(4100, 4500);
     return Opacity(
       opacity: t,
       child: Transform.translate(
@@ -434,135 +436,152 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     );
   }
 
-  /// `.grid`: two columns, 14px gap, cards rising 46px
-  /// staggered 140 ms from 4.2 s.
-  Widget _cardGrid(bool compact) {
-    const cards = [
-      ('01', '🧰', 'Items & Tools', 'Borrow, rent, buy'),
-      ('02', '🚗', 'Vehicles', 'Cars and bikes'),
-      ('03', '🏠', 'Properties', 'Rent or buy homes'),
-      ('04', '🏟️', 'Arenas', 'Grounds and halls'),
+  /// The four sections as small arched doors that START the
+  /// story (Umar, 2026-12-18): they rise and glow in a row
+  /// (0.1–1.6 s), then converge into the centre doorway
+  /// (1.6–2.35 s), fading as the main portal's line of light
+  /// takes over. Transform/opacity only.
+  Widget _arches() {
+    if (_tMs >= 2350) return const SizedBox.shrink();
+    const cats = [
+      ('🧰', 'ITEMS'),
+      ('🚗', 'VEHICLES'),
+      ('🏠', 'PROPERTIES'),
+      ('🏟️', 'ARENAS'),
     ];
-    Widget cell(int i) {
-      final t = _seg(4200 + i * 140, 5200 + i * 140);
-      return Opacity(
-        opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, 46 * (1 - t)),
-          child: _card(cards[i], compact),
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: cell(0)),
-            const SizedBox(width: 14),
-            Expanded(child: cell(1)),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: cell(2)),
-            const SizedBox(width: 14),
-            Expanded(child: cell(3)),
-          ],
-        ),
-      ],
-    );
-  }
-
-  /// `.card`: arched (radius 96 top / 14 bottom), gold border
-  /// rgba(232,196,138,.28), faint white gradient wash.
-  Widget _card((String, String, String, String) card, bool compact) {
-    final (number, emoji, title, sub) = card;
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        10,
-        compact ? 26 : 38,
-        10,
-        compact ? 16 : 20,
-      ),
-      decoration: BoxDecoration(
-        border: Border.all(color: _gold.withValues(alpha: 0.28)),
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(96),
-          topRight: Radius.circular(96),
-          bottomLeft: Radius.circular(14),
-          bottomRight: Radius.circular(14),
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(alpha: 0.07),
-            Colors.white.withValues(alpha: 0.015),
-          ],
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            number,
-            style: const TextStyle(
-              fontSize: 10,
-              letterSpacing: 10 * 0.3,
-              color: _gold,
-            ),
+    final converge = _seg(1600, 2350);
+    final convergeFade = 1 - _seg(2050, 2350, Curves.ease);
+    return IgnorePointer(
+      child: Center(
+        child: SizedBox(
+          width: 340,
+          height: 172,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              for (var i = 0; i < cats.length; i++)
+                Positioned(
+                  left: 170 - 38 + (i - 1.5) * 84 * (1 - converge),
+                  top: 0,
+                  child: Opacity(
+                    opacity: (_seg(100 + i * 160, 800 + i * 160) * convergeFade)
+                        .clamp(0.0, 1.0),
+                    child: Transform.translate(
+                      offset: Offset(
+                        0,
+                        38 * (1 - _seg(100 + i * 160, 800 + i * 160)),
+                      ),
+                      child: Transform.scale(
+                        scale: 1 - 0.18 * converge,
+                        child: SizedBox(
+                          width: 76,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 76,
+                                height: 116,
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: _gold.withValues(alpha: 0.55),
+                                  ),
+                                  borderRadius: const BorderRadius.only(
+                                    topLeft: Radius.circular(38),
+                                    topRight: Radius.circular(38),
+                                    bottomLeft: Radius.circular(6),
+                                    bottomRight: Radius.circular(6),
+                                  ),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.bottomCenter,
+                                    end: Alignment.topCenter,
+                                    colors: [
+                                      const Color(0xFFFFF1D6).withValues(
+                                        alpha: _seg(
+                                          550 + i * 160,
+                                          1350 + i * 160,
+                                          Curves.ease,
+                                        ),
+                                      ),
+                                      const Color(0xFFF2A257).withValues(
+                                        alpha:
+                                            0.85 *
+                                            _seg(
+                                              550 + i * 160,
+                                              1350 + i * 160,
+                                              Curves.ease,
+                                            ),
+                                      ),
+                                      const Color(0xFF7D3820).withValues(
+                                        alpha:
+                                            0.7 *
+                                            _seg(
+                                              550 + i * 160,
+                                              1350 + i * 160,
+                                              Curves.ease,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  cats[i].$1,
+                                  style: const TextStyle(fontSize: 28),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Opacity(
+                                opacity: _seg(
+                                  450 + i * 160,
+                                  1050 + i * 160,
+                                  Curves.ease,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    cats[i].$2,
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      letterSpacing: 2.2,
+                                      color: _gold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(emoji, style: const TextStyle(fontSize: 30, height: 1.2)),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              title,
-              maxLines: 1,
-              style: const TextStyle(
-                fontFamily: _serif,
-                fontFamilyFallback: _serifFallback,
-                fontSize: 17,
-                color: _fg,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              sub,
-              maxLines: 1,
-              style: const TextStyle(fontSize: 11, color: _cardSub),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   /// `.portal`: 200x290 centred arch. The line of light grows
-  /// (0.1–1.0 s), the arch clip opens from a centre sliver
-  /// (0.9–2.2 s) over the warm radial glow with 16 dust motes
-  /// drifting up, the gold outline fades in (1.4–2.2 s), then
-  /// the camera zooms scale 1→10 fading out (2.3–3.5 s).
+  /// (2.1–2.6 s, as the category arches converge), the arch
+  /// clip opens from a centre sliver (2.35–3.1 s) over the warm radial glow with 16 dust motes
+  /// drifting up, the gold outline fades in (2.7–3.2 s), then
+  /// the camera zooms scale 1→10 fading out (3.15–3.9 s).
   Widget _portal() {
-    if (_tMs >= 3500) return const SizedBox.shrink();
-    final zoomRaw = ((_tMs - 2300) / 1200).clamp(0.0, 1.0);
+    // Hidden while the category arches open the story; the
+    // line of light appears as they converge (2.1 s).
+    if (_tMs < 2100 || _tMs >= 3900) return const SizedBox.shrink();
+    final zoomRaw = ((_tMs - 3150) / 750).clamp(0.0, 1.0);
     final zoom = _zoomEase.transform(zoomRaw);
     // zoom keyframes: opacity holds to 75%, then fades to 0.
     final portalOpacity = zoomRaw <= 0.75 ? 1.0 : 1 - (zoomRaw - 0.75) / 0.25;
-    final open = _seg(900, 2200);
+    final open = _seg(2350, 3100);
     // clip-path inset(0 49.6% 0 49.6%) -> inset(0 0 0 0)
     final halfWidth = 0.004 + 0.496 * open;
-    final lineGrow = _seg(100, 1000);
-    final lineOpacity = 1 - _seg(1300, 1700, Curves.ease);
-    final outlineOpacity = _seg(1400, 2200, Curves.ease);
+    final lineGrow = _seg(2100, 2600);
+    final lineOpacity = 1 - _seg(2750, 3050, Curves.ease);
+    final outlineOpacity = _seg(2700, 3200, Curves.ease);
 
     return IgnorePointer(
       child: Center(
