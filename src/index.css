@@ -314,45 +314,22 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Open Door intro v5 (src/components/DoorIntro.tsx) — premium        */
-/* cinematic arch, still transform/opacity only: NO zoom-through,     */
-/* dust, grain, blur or per-letter motion (v1/v2 read as laggy; v3    */
-/* read as plain). Static gradients, one easing curve. Durations      */
-/* scale via --nm-door-speed (signed-in runs the compressed variant). */
+/* Open Door intro v6 (src/components/DoorIntro.tsx) — restrained    */
+/* minimal premium: cream field, exact kit logo, letterspaced ink     */
+/* wordmark, thin amber rule. No artwork/glow/effects (v5 AI door     */
+/* rejected as fake/cheap/over). One motion: fade + scale 0.98 -> 1.  */
 /* ------------------------------------------------------------------ */
 
-@keyframes nm-door-art {
-  from { transform: scale(1.06); opacity: 0; }
+@keyframes nm-door-minimal {
+  from { transform: scale(0.98); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
-.nm-door-art {
-  animation: nm-door-art calc(1.45s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-
-
-
-@keyframes nm-door-rule {
-  from { transform: scaleX(0); opacity: 0; }
-  to { transform: scaleX(1); opacity: 1; }
-}
-.nm-door-rule {
-  transform-origin: center;
-  animation: nm-door-rule calc(0.6s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.7s * var(--nm-door-speed, 1)) both;
-}
-
-@keyframes nm-door-words {
-  from { transform: translateY(8px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-.nm-door-words {
-  animation: nm-door-words calc(0.7s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.75s * var(--nm-door-speed, 1)) both;
+.nm-door-minimal {
+  animation: nm-door-minimal calc(0.7s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nm-door-art,
-  .nm-door-rule,
-  .nm-door-words {
+  .nm-door-minimal {
     animation: none;
   }
 }

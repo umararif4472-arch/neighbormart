@@ -1,5 +1,5 @@
 /**
- * DoorIntro v5 — premium cinematic photo splash.
+ * DoorIntro v6 — restrained minimal premium splash.
  *
  * No jsdom / testing-library is installed in this repo and the suite
  * runs in a node environment, so coverage is at two levels:
@@ -41,7 +41,9 @@ describe('DoorIntro SSR — real page beneath a simple splash', () => {
     expect(html).toContain('REAL PAGE MARKER')
     expect(html).toContain('data-door-destination="true"')
     expect(html).toContain('data-door-splash="true"')
-    expect(html).toContain('data-door-art="true"')
+    expect(html).toContain('data-door-logo="true"')
+    expect(html).toContain('#F6EBDD')
+    expect(html).not.toContain('splash-door')
     expect(html).toContain('data-door-rule="true"')
     expect(html.indexOf('data-door-destination')).toBeLessThan(html.indexOf('REAL PAGE MARKER'))
     // Tagline is one whole text node — no per-letter spans.
@@ -88,13 +90,13 @@ describe('stage transitions', () => {
 })
 
 describe('timings', () => {
-  it('signed-out totals 1.8 seconds', () => {
-    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(1800)
+  it('signed-out totals 1.4 seconds', () => {
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(1400)
   })
-  it('signed-in is compressed to roughly 1.15 seconds', () => {
+  it('signed-in is compressed to roughly 0.95 seconds', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
-    expect(total).toBeGreaterThanOrEqual(1050)
-    expect(total).toBeLessThanOrEqual(1250)
+    expect(total).toBeGreaterThanOrEqual(850)
+    expect(total).toBeLessThanOrEqual(1050)
   })
   it('doorTiming picks the variant by session', () => {
     expect(doorTiming(true)).toBe(DOOR_TIMING_SIGNED_IN)

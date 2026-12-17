@@ -1,32 +1,26 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '@/context/AppContext'
 import { APP_TAGLINE } from '@/config'
+import logoSymbol from '@/assets/brand/logo-symbol.svg'
 
 /**
- * The Open Door intro v5 — premium cinematic photograph, still smooth.
+ * The Open Door intro v6 — restrained minimal premium.
  *
- * v1/v2 read as laggy/steppy (zoom-through, dust, per-letter,
- * grain, blur); v3 was smooth but plain. v4 keeps v3's rule —
- * transform/opacity only, static gradients, one easing curve
- * cubic-bezier(0.22, 1, 0.36, 1) — and adds the luxury layer:
+ * Umar rejected the v5 AI door artwork as fake/cheap/over, so
+ * v6 removes artwork and effects entirely: cream #F6EBDD field,
+ * the exact Open Door kit logo small and centered,
+ * NEIGHBORMART letterspaced in ink, one thin amber rule, small
+ * tagline. Single motion: fade + scale 0.98 → 1, then the whole
+ * splash fades over the real page (mounted underneath from the
+ * first frame, unscaled, input-blocked until fade).
+ * Transform/opacity only, one easing curve.
  *
- *   1. a large arched doorway of warm cream-to-amber light fades
- *      in, settling scale 1.04 → 1, thin gold outline, soft floor
- *      light reflection beneath
- *   2. the exact kit door logo fades + rises 12px inside the arch
- *   3. one gentle light sweep crosses the arch (translateX overlay)
- *   4. NEIGHBORMART letterspaced, thin gold rule scaleX, tagline
- *      light italic — all as whole blocks, never per-letter
- *   5. once hydration is ready and the hold has elapsed, the whole
- *      splash fades out over the real page (mounted underneath
- *      from the first frame, unscaled, input-blocked until fade)
- *
- * Signed-out total 1.8s; signed-in compressed to ≈ 1.15s.
+ * Signed-out total 1.4s; signed-in compressed to ≈ 0.95s.
  * Tap/click (or Enter/Space/Escape) skips straight to the fade.
  * Slow loads hold the settled splash (8s note); a hydration
- * failure swaps in a retry. prefers-reduced-motion: everything
- * static, plain cross-fade. Session flag `nm-door-seen`;
- * `?nointro` bypasses.
+ * failure swaps in a retry. prefers-reduced-motion: static,
+ * plain cross-fade. Session flag `nm-door-seen`; `?nointro`
+ * bypasses.
  */
 
 const SEEN_KEY = 'nm-door-seen'
@@ -42,8 +36,8 @@ export interface DoorTiming {
   exitMs: number
 }
 
-export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 1450, exitMs: 350 }
-export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 850, exitMs: 300 }
+export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 1100, exitMs: 300 }
+export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 650, exitMs: 300 }
 
 export function doorTiming(signedIn: boolean): DoorTiming {
   return signedIn ? DOOR_TIMING_SIGNED_IN : DOOR_TIMING_SIGNED_OUT
@@ -178,10 +172,9 @@ export function DoorIntro({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {/* The splash v5: full-bleed cinematic door photograph
-          (AI-generated luxury arched walnut door, warm light seam),
-          slow scale 1.06 → 1 + fade, typography over dark lower
-          third. Transform/opacity only. */}
+      {/* The splash v6: cream field, exact kit logo small and
+          centered, letterspaced ink wordmark, thin amber rule,
+          small tagline. No artwork, no glow, no effects. */}
       <div
         role="button"
         tabIndex={0}
@@ -194,96 +187,77 @@ export function DoorIntro({ children }: { children: ReactNode }) {
             skip()
           }
         }}
-        className="fixed inset-0 z-[100] cursor-pointer overflow-hidden"
+        className="fixed inset-0 z-[100] flex cursor-pointer items-center justify-center overflow-hidden"
         style={
           {
             opacity: exiting ? 0 : 1,
             transition: exiting ? `opacity ${runTiming.exitMs}ms ${DOOR_EASE}` : undefined,
             pointerEvents: exiting ? 'none' : undefined,
-            background: '#140B06',
+            background: '#F6EBDD',
             willChange: 'opacity',
             '--nm-door-speed': speed,
           } as React.CSSProperties
         }
       >
-        <img
-          src="/splash-door.webp"
-          alt=""
-          aria-hidden
-          data-door-art="true"
-          draggable={false}
-          className={reduced ? undefined : 'nm-door-art'}
-          style={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: 'center 38%',
-            willChange: 'transform, opacity',
-          }}
-        />
-        {/* Dark gradient for typography legibility (static). */}
         <div
-          aria-hidden
-          style={{
-            position: 'absolute',
-            inset: 0,
-            background:
-              'linear-gradient(180deg, rgba(20,11,6,0.25) 0%, transparent 32%, transparent 52%, rgba(20,11,6,0.72) 78%, rgba(20,11,6,0.94) 100%)',
-            pointerEvents: 'none',
-          }}
-        />
-        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center px-6 pb-14">
-          <div
-            className={reduced ? undefined : 'nm-door-words'}
-            style={{ willChange: 'transform, opacity' }}
+          className={`flex flex-col items-center px-6 ${reduced ? '' : 'nm-door-minimal'}`}
+          style={{ willChange: 'transform, opacity' }}
+        >
+          <img
+            src={logoSymbol}
+            alt=""
+            aria-hidden
+            data-door-logo="true"
+            draggable={false}
+            width={72}
+            height={72}
+          />
+          <p
+            className="font-display mt-7 text-center text-sm font-semibold tracking-[0.42em] uppercase sm:text-base"
+            style={{ color: '#3A2218', textIndent: '0.42em' }}
           >
-            <p className="font-display text-center text-base font-semibold tracking-[0.5em] text-brand-cream uppercase sm:text-lg">
-              Neighbor<span className="text-brand-amber">Mart</span>
-            </p>
+            NeighborMart
+          </p>
+          <div
+            aria-hidden
+            data-door-rule="true"
+            style={{ width: 48, height: 1, marginTop: 18, background: '#D99A2B' }}
+          />
+          <p
+            className="font-display mt-4 text-center text-sm font-light tracking-[0.08em]"
+            style={{ color: 'rgba(58, 34, 24, 0.72)' }}
+          >
+            {APP_TAGLINE}
+          </p>
+          {failed ? (
             <div
-              aria-hidden
-              data-door-rule="true"
-              className={reduced ? undefined : 'nm-door-rule'}
-              style={{
-                width: 120,
-                height: 1,
-                margin: '16px auto 0',
-                background:
-                  'linear-gradient(to right, transparent, #D99A2B 30%, #FFE9C4 50%, #D99A2B 70%, transparent)',
-                willChange: 'transform, opacity',
-              }}
-            />
-            <p className="font-display mt-4 text-center text-base font-light tracking-[0.14em] text-brand-cream/90 italic sm:text-lg">
-              {APP_TAGLINE}
-            </p>
-          </div>
-        {failed ? (
-          <div
-            className="mt-8 flex flex-col items-center gap-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="max-w-xs text-center text-sm text-brand-cream/85">
-              We couldn&apos;t open the door — the neighborhood didn&apos;t load. Check your
-              connection and try again.
-            </p>
-            <button
-              type="button"
-              onClick={retryHydration}
-              className="rounded-full bg-brand-cream px-5 py-2.5 text-sm font-semibold text-door shadow-sm transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-cream"
+              className="mt-8 flex flex-col items-center gap-3"
+              onClick={(e) => e.stopPropagation()}
             >
-              Try again
-            </button>
-          </div>
-        ) : (
-          slow &&
-          phase === 'loading' && (
-            <p className="mt-8 text-sm text-brand-cream/85">
-              This is taking longer than usual…
-            </p>
-          )
-        )}
+              <p
+                className="max-w-xs text-center text-sm"
+                style={{ color: 'rgba(58, 34, 24, 0.85)' }}
+              >
+                We couldn&apos;t open the door — the neighborhood didn&apos;t load. Check your
+                connection and try again.
+              </p>
+              <button
+                type="button"
+                onClick={retryHydration}
+                className="rounded-full px-5 py-2.5 text-sm font-semibold text-brand-cream transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2"
+                style={{ background: '#A44B2D' }}
+              >
+                Try again
+              </button>
+            </div>
+          ) : (
+            slow &&
+            phase === 'loading' && (
+              <p className="mt-8 text-sm" style={{ color: 'rgba(58, 34, 24, 0.85)' }}>
+                This is taking longer than usual…
+              </p>
+            )
+          )}
         </div>
       </div>
     </>

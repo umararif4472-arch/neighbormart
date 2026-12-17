@@ -1,29 +1,30 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/config.dart';
+
+import 'package:flutter_svg/flutter_svg.dart';
+
 import '../../../core/theme/app_theme.dart';
 
-/// The "Open Door" intro v5 — premium cinematic photograph, smooth.
+/// The "Open Door" intro v6 — restrained minimal premium.
 ///
-/// v1/v2 read as laggy/steppy (zoom-through, dust motes,
-/// per-letter tagline, grain, blur); v3 was smooth but plain.
-/// v4 keeps the transform/opacity-only rule and static
-/// gradients, one easing curve cubic(0.22, 1, 0.36, 1), and
-/// adds the luxury layer: a large arched doorway of warm
-/// cream-to-amber light with a thin gold outline and soft
-/// floor reflection, the exact kit logo fading + rising inside
-/// it, one gentle light sweep across the arch, letterspaced
-/// NEIGHBORMART, a thin gold rule, light italic tagline — then
-/// the whole splash fades out over the real destination
-/// (mounted underneath from frame 0, unscaled, input-blocked
-/// until the fade ends).
+/// Umar rejected the v5 AI door artwork as fake/cheap/over, so
+/// v6 removes artwork and effects entirely: cream #F6EBDD
+/// field, the exact Open Door kit logo small and centered,
+/// NEIGHBORMART letterspaced in ink, one thin amber rule,
+/// small tagline. Single motion: fade + scale 0.98 -> 1, then
+/// the whole splash fades over the real destination (mounted
+/// underneath from frame 0, unscaled, input-blocked until the
+/// fade ends). Transform/opacity only, one easing curve
+/// cubic(0.22, 1, 0.36, 1).
 ///
-/// Signed-out total 1.8 s; signed-in compressed to ≈ 1.15 s.
+/// Signed-out total 1.4 s; signed-in compressed to ≈ 0.95 s.
 /// A tap skips straight to the fade. Slow loads hold the
 /// settled splash (8 s note); a bootstrap failure offers a
-/// retry. Reduced motion: everything static, plain cross-fade.
-/// Cold start only: this lives at the root gate and is removed
+/// retry. Reduced motion: static, plain cross-fade. Cold
+/// start only: this lives at the root gate and is removed
 /// the moment it completes.
 class DoorIntro extends StatefulWidget {
   /// Runs the app's real bootstrap. Called on mount and again if
@@ -59,18 +60,18 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// The one easing curve for every motion in the sequence.
   static const _ease = Cubic(0.22, 1, 0.36, 1);
 
-  // Timings (ms): the enter choreography runs inside the hold;
-  // total = hold + exit fade = 1800 signed out, 1150 signed in.
-  int get _holdMs => widget.signedIn ? 850 : 1450;
-  int get _exitMs => widget.signedIn ? 300 : 350;
+  // Timings (ms): the enter motion runs inside the hold;
+  // total = hold + exit fade = 1400 signed out, 950 signed in.
+  int get _holdMs => widget.signedIn ? 650 : 1100;
+  int get _exitMs => 300;
 
   late final AnimationController _enter = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1450),
+    duration: const Duration(milliseconds: 1100),
   );
   late final AnimationController _fade = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 350),
+    duration: const Duration(milliseconds: 300),
   );
 
   bool _ready = false;
@@ -205,13 +206,10 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     return AnimatedBuilder(
       animation: Listenable.merge([_enter, _fade]),
       builder: (context, _) {
-        // Motion windows as fractions of the 1450 ms hold:
-        // arch 0–900, logo 250–1050, sweep 500–1400, floor
-        // 300–1100, rule 700–1300, words 750–1450. The signed-in
-        // hold compresses all of them proportionally.
-        final artT = _motion(0, 1);
-        final ruleT = _motion(0.48, 0.9);
-        final wordsT = _motion(0.52, 1);
+        // Single motion inside the hold: fade + scale
+        // 0.98 -> 1 over the first ~64% (700 ms of 1100 ms),
+        // then rest. Signed-in compresses proportionally.
+        final enterT = _motion(0, 0.64);
         final splashOpacity = (1 - _fade.value).clamp(0.0, 1.0);
         return Stack(
           fit: StackFit.expand,
@@ -221,139 +219,94 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
             RepaintBoundary(
               child: AbsorbPointer(absorbing: true, child: widget.child),
             ),
-            // The splash v5: full-bleed cinematic door photo,
-            // slow scale 1.06 -> 1 + fade, typography over dark
-            // lower third. Transform/opacity only.
+            // The splash v6: cream field, exact kit logo small
+            // and centered, letterspaced ink wordmark, thin
+            // amber rule, small tagline. No artwork or effects.
             Opacity(
               opacity: splashOpacity,
               child: RepaintBoundary(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _skip,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      const ColoredBox(color: Color(0xFF140B06)),
-                      Opacity(
-                        opacity: artT,
-                        child: Transform.scale(
-                          scale: 1.06 - 0.06 * artT,
-                          child: Image.asset(
-                            'assets/brand/splash-door.webp',
-                            fit: BoxFit.cover,
-                            alignment: const Alignment(0, -0.24),
-                          ),
-                        ),
-                      ),
-                      const DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0x40140B06),
-                              Color(0x00000000),
-                              Color(0x00000000),
-                              Color(0xB8140B06),
-                              Color(0xF0140B06),
-                            ],
-                            stops: [0, 0.32, 0.52, 0.78, 1],
-                          ),
-                        ),
-                      ),
-                      SafeArea(
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 0, 24, 40),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Opacity(
-                                  opacity: wordsT,
-                                  child: Transform.translate(
-                                    offset: Offset(0, 8 * (1 - wordsT)),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Text(
-                                          'NEIGHBORMART',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w600,
-                                            letterSpacing: 8,
-                                            color: AppColors.cream,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 16),
-                                        Opacity(
-                                          opacity: ruleT,
-                                          child: Transform.scale(
-                                            scaleX: ruleT,
-                                            child: Container(
-                                              width: 120,
-                                              height: 1,
-                                              decoration: const BoxDecoration(
-                                                gradient: LinearGradient(
-                                                  colors: [
-                                                    Color(0x00D99A2B),
-                                                    AppColors.brandAmber,
-                                                    Color(0xFFFFE9C4),
-                                                    AppColors.brandAmber,
-                                                    Color(0x00D99A2B),
-                                                  ],
-                                                  stops: [0, 0.3, 0.5, 0.7, 1],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 16),
-                                        Text(
-                                          kAppTagline,
-                                          textAlign: TextAlign.center,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium
-                                              ?.copyWith(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w300,
-                                                fontStyle: FontStyle.italic,
-                                                letterSpacing: 2.2,
-                                                color: AppColors.cream,
-                                              ),
-                                        ),
-                                      ],
+                  child: ColoredBox(
+                    color: AppColors.cream,
+                    child: SafeArea(
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Opacity(
+                            opacity: enterT,
+                            child: Transform.scale(
+                              scale: 0.98 + 0.02 * enterT,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SvgPicture.asset(
+                                    kBrandSymbolAsset,
+                                    width: 72,
+                                    height: 72,
+                                    semanticsLabel: kAppName,
+                                  ),
+                                  const SizedBox(height: 28),
+                                  const Text(
+                                    'NEIGHBORMART',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 6.3,
+                                      color: AppColors.bark,
                                     ),
                                   ),
-                                ),
-                                ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    minHeight: 72,
+                                  const SizedBox(height: 18),
+                                  Container(
+                                    width: 48,
+                                    height: 1,
+                                    color: AppColors.brandAmber,
                                   ),
-                                  child: _failed
-                                      ? _failure(context)
-                                      : _slow
-                                      ? const Padding(
-                                          padding: EdgeInsets.only(top: 24),
-                                          child: Text(
-                                            'This is taking longer than usual…',
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              color: AppColors.cream,
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    kAppTagline,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w300,
+                                      letterSpacing: 1.1,
+                                      color: AppColors.bark.withValues(
+                                        alpha: 0.72,
+                                      ),
+                                    ),
+                                  ),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 72,
+                                    ),
+                                    child: _failed
+                                        ? _failure(context)
+                                        : _slow
+                                        ? Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 24,
                                             ),
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ],
+                                            child: Text(
+                                              'This is taking longer than usual…',
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                color: AppColors.bark
+                                                    .withValues(alpha: 0.85),
+                                              ),
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -374,14 +327,14 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
             "Something didn't load. Check your connection and try again.",
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: AppColors.cream),
+                ?.copyWith(color: AppColors.bark),
           ),
           const SizedBox(height: 8),
           OutlinedButton(
             onPressed: _retry,
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.cream,
-              side: const BorderSide(color: AppColors.cream),
+              foregroundColor: AppColors.bark,
+              side: const BorderSide(color: AppColors.bark),
             ),
             child: const Text('Retry'),
           ),
@@ -390,4 +343,3 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     );
   }
 }
-

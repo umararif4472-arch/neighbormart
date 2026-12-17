@@ -160,14 +160,14 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () async {}, onComplete: () => completed = true),
     );
-    // Signed-out hold is 1250 ms, then a 350 ms fade:
+    // Signed-out hold is 1100 ms, then a 300 ms fade:
     // not done at 1.1 s…
     await tester.pump(const Duration(milliseconds: 1100));
     expect(completed, isFalse);
-    // …but hold + fade (1.6 s total) lands right after.
+    // …but hold + fade (1.4 s total) lands right after.
     final rest = await pumpUntil(tester, () => completed, maxMs: 3000);
     expect(completed, isTrue);
-    expect(rest, lessThan(900));
+    expect(rest, lessThan(700));
     // The intro is gone; only the destination remains.
     expect(find.text('DESTINATION'), findsOneWidget);
     expect(find.text(kAppTagline), findsNothing);
@@ -181,9 +181,9 @@ void main() {
     );
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 4000);
     expect(completed, isTrue);
-    // Hold 1250 + fade 350 = 1.6 s v3 sequence.
-    expect(elapsed, greaterThanOrEqualTo(1500));
-    expect(elapsed, lessThanOrEqualTo(1850));
+    // Hold 1100 + fade 300 = 1.4 s v6 sequence.
+    expect(elapsed, greaterThanOrEqualTo(1300));
+    expect(elapsed, lessThanOrEqualTo(1650));
   });
 
   testWidgets('tap skips the choreography', (tester) async {
@@ -224,7 +224,7 @@ void main() {
         onComplete: () => completed = true,
       ),
     );
-    // Short path: hold 750 + fade 300 ≈ 1.05 s — well inside
+    // Short path: hold 650 + fade 300 ≈ 0.95 s — well inside
     // the signed-out bounds above.
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 2500);
     expect(completed, isTrue);
