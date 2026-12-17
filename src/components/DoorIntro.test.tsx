@@ -1,5 +1,5 @@
 /**
- * DoorIntro v4 — premium cinematic arch splash.
+ * DoorIntro v5 — premium cinematic photo splash.
  *
  * No jsdom / testing-library is installed in this repo and the suite
  * runs in a node environment, so coverage is at two levels:
@@ -41,7 +41,7 @@ describe('DoorIntro SSR — real page beneath a simple splash', () => {
     expect(html).toContain('REAL PAGE MARKER')
     expect(html).toContain('data-door-destination="true"')
     expect(html).toContain('data-door-splash="true"')
-    expect(html).toContain('data-door-arch="true"')
+    expect(html).toContain('data-door-art="true"')
     expect(html).toContain('data-door-rule="true"')
     expect(html.indexOf('data-door-destination')).toBeLessThan(html.indexOf('REAL PAGE MARKER'))
     // Tagline is one whole text node — no per-letter spans.

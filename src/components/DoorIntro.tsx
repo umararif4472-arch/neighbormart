@@ -3,7 +3,7 @@ import { useApp } from '@/context/AppContext'
 import { APP_TAGLINE } from '@/config'
 
 /**
- * The Open Door intro v4 — premium cinematic arch, still smooth.
+ * The Open Door intro v5 — premium cinematic photograph, still smooth.
  *
  * v1/v2 read as laggy/steppy (zoom-through, dust, per-letter,
  * grain, blur); v3 was smooth but plain. v4 keeps v3's rule —
@@ -178,8 +178,10 @@ export function DoorIntro({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {/* The splash: deep vignette, cinematic arch, then the whole
-          layer fades out. Transform/opacity only. */}
+      {/* The splash v5: full-bleed cinematic door photograph
+          (AI-generated luxury arched walnut door, warm light seam),
+          slow scale 1.06 → 1 + fade, typography over dark lower
+          third. Transform/opacity only. */}
       <div
         role="button"
         tabIndex={0}
@@ -192,138 +194,71 @@ export function DoorIntro({ children }: { children: ReactNode }) {
             skip()
           }
         }}
-        className="fixed inset-0 z-[100] flex cursor-pointer flex-col items-center justify-center px-6"
+        className="fixed inset-0 z-[100] cursor-pointer overflow-hidden"
         style={
           {
-            background:
-              'radial-gradient(ellipse 95% 75% at 50% 40%, #33200F 0%, #211208 52%, #1A0F0A 100%)',
             opacity: exiting ? 0 : 1,
             transition: exiting ? `opacity ${runTiming.exitMs}ms ${DOOR_EASE}` : undefined,
             pointerEvents: exiting ? 'none' : undefined,
+            background: '#140B06',
             willChange: 'opacity',
             '--nm-door-speed': speed,
           } as React.CSSProperties
         }
       >
-        {/* The arched doorway: static warm light, thin gold outline,
-            kit logo centred inside, one light sweep across. Only
-            transform/opacity move. */}
-        <div
-          data-door-arch="true"
-          className={reduced ? 'relative' : 'nm-door-arch relative'}
-          style={{
-            width: 'min(76vw, 320px)',
-            height: 'min(52vh, 430px)',
-            minHeight: 340,
-            borderRadius: '999px 999px 20px 20px',
-            border: '1px solid rgba(217,154,43,0.65)',
-            background:
-              'linear-gradient(180deg, #FFF6E3 0%, #F6EBDD 34%, #EFC27E 72%, #D99A2B 100%)',
-            boxShadow:
-              'inset 0 0 0 10px rgba(255,246,227,0.35), inset 0 -60px 80px rgba(164,75,45,0.28), 0 30px 80px rgba(0,0,0,0.45)',
-            overflow: 'hidden',
-            willChange: 'transform, opacity',
-          }}
-        >
-          {/* Inner gold hairline arch. */}
-          <div
-            aria-hidden
-            style={{
-              position: 'absolute',
-              inset: 12,
-              borderRadius: '999px 999px 14px 14px',
-              border: '1px solid rgba(164,75,45,0.35)',
-              pointerEvents: 'none',
-            }}
-          />
-          {/* Kit door logo — geometry and colours verbatim, static
-              art; only its wrapper fades/rises. */}
-          <div
-            className={reduced ? undefined : 'nm-door-logo'}
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              willChange: 'transform, opacity',
-            }}
-          >
-            <svg
-              viewBox="0 0 512 512"
-              className="h-52 w-52 sm:h-56 sm:w-56"
-              role="img"
-              aria-label="NeighborMart door"
-            >
-              <path d="M146 372 V226 A110 110 0 0 1 366 226 V372 Z" fill="#F6EBDD" />
-              <path d="M176 372 V230 A80 80 0 0 1 336 230 V372 Z" fill="#5E2815" />
-              <circle cx="312" cy="316" r="9" fill="#D99A2B" />
-              <rect x="126" y="372" width="260" height="22" rx="11" fill="#D99A2B" />
-            </svg>
-          </div>
-          {/* Gentle light sweep across the arch. */}
-          {!reduced && (
-            <div
-              aria-hidden
-              data-door-sweep="true"
-              className="nm-door-sweep"
-              style={{
-                position: 'absolute',
-                top: 0,
-                bottom: 0,
-                left: 0,
-                width: '45%',
-                background:
-                  'linear-gradient(to right, transparent, rgba(255,255,255,0.55), transparent)',
-                opacity: 0,
-                pointerEvents: 'none',
-                willChange: 'transform, opacity',
-              }}
-            />
-          )}
-        </div>
-
-        {/* Soft floor light reflection beneath the arch. */}
-        <div
+        <img
+          src="/splash-door.webp"
+          alt=""
           aria-hidden
-          className={reduced ? undefined : 'nm-door-floor'}
+          data-door-art="true"
+          draggable={false}
+          className={reduced ? undefined : 'nm-door-art'}
           style={{
-            width: 'min(64vw, 260px)',
-            height: 26,
-            marginTop: 14,
-            borderRadius: '50%',
-            background:
-              'radial-gradient(ellipse at center, rgba(217,154,43,0.45) 0%, rgba(217,154,43,0.12) 55%, transparent 75%)',
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'cover',
+            objectPosition: 'center 38%',
             willChange: 'transform, opacity',
           }}
         />
-
-        {/* Wordmark, gold rule, tagline — whole blocks only. */}
+        {/* Dark gradient for typography legibility (static). */}
         <div
-          className={reduced ? undefined : 'nm-door-words'}
-          style={{ willChange: 'transform, opacity' }}
-        >
-          <p className="font-display mt-6 text-center text-sm font-semibold tracking-[0.5em] text-brand-cream uppercase">
-            Neighbor<span className="text-brand-amber">Mart</span>
-          </p>
+          aria-hidden
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'linear-gradient(180deg, rgba(20,11,6,0.25) 0%, transparent 32%, transparent 52%, rgba(20,11,6,0.72) 78%, rgba(20,11,6,0.94) 100%)',
+            pointerEvents: 'none',
+          }}
+        />
+        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center px-6 pb-14">
           <div
-            aria-hidden
-            data-door-rule="true"
-            className={reduced ? undefined : 'nm-door-rule'}
-            style={{
-              width: 120,
-              height: 1,
-              margin: '14px auto 0',
-              background:
-                'linear-gradient(to right, transparent, #D99A2B 30%, #FFE9C4 50%, #D99A2B 70%, transparent)',
-              willChange: 'transform, opacity',
-            }}
-          />
-          <p className="font-display mt-4 text-center text-base font-light tracking-[0.14em] text-brand-cream/90 italic sm:text-lg">
-            {APP_TAGLINE}
-          </p>
-        </div>
-
+            className={reduced ? undefined : 'nm-door-words'}
+            style={{ willChange: 'transform, opacity' }}
+          >
+            <p className="font-display text-center text-base font-semibold tracking-[0.5em] text-brand-cream uppercase sm:text-lg">
+              Neighbor<span className="text-brand-amber">Mart</span>
+            </p>
+            <div
+              aria-hidden
+              data-door-rule="true"
+              className={reduced ? undefined : 'nm-door-rule'}
+              style={{
+                width: 120,
+                height: 1,
+                margin: '16px auto 0',
+                background:
+                  'linear-gradient(to right, transparent, #D99A2B 30%, #FFE9C4 50%, #D99A2B 70%, transparent)',
+                willChange: 'transform, opacity',
+              }}
+            />
+            <p className="font-display mt-4 text-center text-base font-light tracking-[0.14em] text-brand-cream/90 italic sm:text-lg">
+              {APP_TAGLINE}
+            </p>
+          </div>
         {failed ? (
           <div
             className="mt-8 flex flex-col items-center gap-3"
@@ -349,6 +284,7 @@ export function DoorIntro({ children }: { children: ReactNode }) {
             </p>
           )
         )}
+        </div>
       </div>
     </>
   )

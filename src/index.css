@@ -314,46 +314,23 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Open Door intro v4 (src/components/DoorIntro.tsx) — premium        */
+/* Open Door intro v5 (src/components/DoorIntro.tsx) — premium        */
 /* cinematic arch, still transform/opacity only: NO zoom-through,     */
 /* dust, grain, blur or per-letter motion (v1/v2 read as laggy; v3    */
 /* read as plain). Static gradients, one easing curve. Durations      */
 /* scale via --nm-door-speed (signed-in runs the compressed variant). */
 /* ------------------------------------------------------------------ */
 
-@keyframes nm-door-arch {
-  from { transform: scale(1.04); opacity: 0; }
+@keyframes nm-door-art {
+  from { transform: scale(1.06); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
-.nm-door-arch {
-  animation: nm-door-arch calc(0.9s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
+.nm-door-art {
+  animation: nm-door-art calc(1.45s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes nm-door-logo {
-  from { transform: translateY(12px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-.nm-door-logo {
-  animation: nm-door-logo calc(0.8s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.25s * var(--nm-door-speed, 1)) both;
-}
 
-@keyframes nm-door-sweep {
-  from { transform: translateX(-160%) skewX(-18deg); opacity: 0; }
-  25% { opacity: 0.5; }
-  to { transform: translateX(260%) skewX(-18deg); opacity: 0; }
-}
-.nm-door-sweep {
-  animation: nm-door-sweep calc(0.9s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.5s * var(--nm-door-speed, 1)) both;
-}
 
-@keyframes nm-door-floor {
-  from { transform: scaleX(0.7); opacity: 0; }
-  to { transform: scaleX(1); opacity: 1; }
-}
-.nm-door-floor {
-  transform-origin: center;
-  animation: nm-door-floor calc(0.8s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.3s * var(--nm-door-speed, 1)) both;
-}
 
 @keyframes nm-door-rule {
   from { transform: scaleX(0); opacity: 0; }
@@ -373,15 +350,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nm-door-arch,
-  .nm-door-logo,
-  .nm-door-sweep,
-  .nm-door-floor,
+  .nm-door-art,
   .nm-door-rule,
   .nm-door-words {
     animation: none;
   }
-  .nm-door-sweep { opacity: 0; }
 }
 
 /* ------------------------------------------------------------------ */
