@@ -1,12 +1,12 @@
 /**
- * DoorIntro v6 — restrained minimal premium splash.
+ * DoorIntro — Umar's cinematic intro, integrated faithfully.
  *
  * No jsdom / testing-library is installed in this repo and the suite
  * runs in a node environment, so coverage is at two levels:
  *  - SSR (react-dom/server): the wrapped page is present beneath the
- *    splash from the first render, unscaled; the splash renders the
- *    arched doorway, kit logo, gold rule and whole-block tagline — and none of the
- *    removed v1/v2 machinery (wall cutout, dust, per-letter spans).
+ *    splash from the first render, unscaled; the splash renders his
+ *    portal, serif wordmark letters, gold rule, tagline and four
+ *    arched section cards.
  *  - Pure helpers exported from DoorIntro: the session/?nointro
  *    replay gate, signed-in/out timings, stage transitions.
  */
@@ -26,7 +26,7 @@ import {
 } from './DoorIntro'
 
 describe('DoorIntro SSR — real page beneath a simple splash', () => {
-  it('renders the wrapped page unscaled, with logo, line and tagline', () => {
+  it('renders the wrapped page unscaled, with his cinematic intro', () => {
     const html = renderToString(
       createElement(
         AppProvider,
@@ -41,19 +41,19 @@ describe('DoorIntro SSR — real page beneath a simple splash', () => {
     expect(html).toContain('REAL PAGE MARKER')
     expect(html).toContain('data-door-destination="true"')
     expect(html).toContain('data-door-splash="true"')
-    expect(html).toContain('data-door-logo="true"')
-    expect(html).toContain('#F6EBDD')
+    expect(html).toContain('data-door-portal="true"')
+    expect(html).toContain('data-door-wordmark="true"')
+    expect(html).toContain('nm-cine-stage')
     expect(html).not.toContain('splash-door')
     expect(html).toContain('data-door-rule="true"')
+    expect(html).toContain('Borrow · Rent · Buy · Sell')
+    expect(html).toContain('Items &amp; Tools')
+    expect(html).toContain('Arenas')
     expect(html.indexOf('data-door-destination')).toBeLessThan(html.indexOf('REAL PAGE MARKER'))
-    // Tagline is one whole text node — no per-letter spans.
     expect(html).toContain('Everything behind the door')
-    // v1/v2 machinery is gone: no wall cutout, dust, letters, grain.
+    // His dust motes and letter spans are present by design.
+    expect(html).toContain('nm-cine-dust')
     expect(html).not.toContain('data-door-wall')
-    expect(html).not.toContain('nm-door-dust')
-    expect(html).not.toContain('nm-door-letter')
-    expect(html).not.toContain('nm-door-grain')
-    expect(html).not.toContain('fill-rule="evenodd"')
     // Destination carries no miniaturising transform.
     const dest = html.slice(
       html.indexOf('data-door-destination'),
@@ -90,13 +90,12 @@ describe('stage transitions', () => {
 })
 
 describe('timings', () => {
-  it('signed-out totals 1.4 seconds', () => {
-    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(1400)
+  it("signed-out totals 6 seconds (Umar's full sequence)", () => {
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(6000)
   })
-  it('signed-in is compressed to roughly 0.95 seconds', () => {
+  it('signed-in is compressed to 0.55x', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
-    expect(total).toBeGreaterThanOrEqual(850)
-    expect(total).toBeLessThanOrEqual(1050)
+    expect(total).toBe(3430)
   })
   it('doorTiming picks the variant by session', () => {
     expect(doorTiming(true)).toBe(DOOR_TIMING_SIGNED_IN)

@@ -1,26 +1,28 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useApp } from '@/context/AppContext'
 import { APP_TAGLINE } from '@/config'
-import logoSymbol from '@/assets/brand/logo-symbol.svg'
 
 /**
- * The Open Door intro v6 — restrained minimal premium.
+ * NeighborMart Cinematic Intro — Umar's own design, integrated
+ * faithfully from NeighborMart_Cinematic_Intro.html (uploaded
+ * 2026-12-18): dark stage, a thin line of light splits open
+ * into an arched doorway of warm glow and floating dust, the
+ * camera zooms through, the serif wordmark reveals letter by
+ * letter, then four arched section cards rise in.
  *
- * Umar rejected the v5 AI door artwork as fake/cheap/over, so
- * v6 removes artwork and effects entirely: cream #F6EBDD field,
- * the exact Open Door kit logo small and centered,
- * NEIGHBORMART letterspaced in ink, one thin amber rule, small
- * tagline. Single motion: fade + scale 0.98 → 1, then the whole
- * splash fades over the real page (mounted underneath from the
- * first frame, unscaled, input-blocked until fade).
- * Transform/opacity only, one easing curve.
+ * Adaptations are integration/performance only: Replay button
+ * removed (this is a splash), rule animates scaleX instead of
+ * width, film grain is static without mix-blend (blend repaint
+ * caused the earlier lag), dust positions are deterministic,
+ * and a subtle tap-to-skip hint is added. Visuals, text and
+ * timing are his.
  *
- * Signed-out total 1.4s; signed-in compressed to ≈ 0.95s.
- * Tap/click (or Enter/Space/Escape) skips straight to the fade.
- * Slow loads hold the settled splash (8s note); a hydration
- * failure swaps in a retry. prefers-reduced-motion: static,
- * plain cross-fade. Session flag `nm-door-seen`; `?nointro`
- * bypasses.
+ * Signed-out total 6.0s (his full sequence); signed-in
+ * compressed to 0.55x. Tap/click (or Enter/Space/Escape)
+ * skips straight to the fade. Slow loads hold the settled
+ * splash (8s note); a hydration failure swaps in a retry.
+ * prefers-reduced-motion: static end state, plain cross-fade.
+ * Session flag `nm-door-seen`; `?nointro` bypasses.
  */
 
 const SEEN_KEY = 'nm-door-seen'
@@ -36,8 +38,8 @@ export interface DoorTiming {
   exitMs: number
 }
 
-export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 1100, exitMs: 300 }
-export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 650, exitMs: 300 }
+export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 5600, exitMs: 400 }
+export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 3080, exitMs: 350 }
 
 export function doorTiming(signedIn: boolean): DoorTiming {
   return signedIn ? DOOR_TIMING_SIGNED_IN : DOOR_TIMING_SIGNED_OUT
@@ -90,6 +92,21 @@ function markSeen() {
     // Private mode — the intro simply replays next launch.
   }
 }
+
+const CINE_CARDS = [
+  { n: '01', emoji: '🧰', title: 'Items & Tools', sub: 'Borrow, rent, buy' },
+  { n: '02', emoji: '🚗', title: 'Vehicles', sub: 'Cars and bikes' },
+  { n: '03', emoji: '🏠', title: 'Properties', sub: 'Rent or buy homes' },
+  { n: '04', emoji: '🏟️', title: 'Arenas', sub: 'Grounds and halls' },
+]
+
+/** Deterministic dust motes (his JS used Math.random; fixed
+ *  values keep SSR/hydration identical). */
+const CINE_DUST = Array.from({ length: 16 }, (_, i) => ({
+  left: 8 + ((i * 37) % 84),
+  delay: ((i * 53) % 240) / 100,
+  x: ((i * 29) % 50) - 25,
+}))
 
 export function DoorIntro({ children }: { children: ReactNode }) {
   const { state, retryHydration } = useApp()
@@ -153,7 +170,7 @@ export function DoorIntro({ children }: { children: ReactNode }) {
   const exiting = stage === 'exit'
   const failed = phase === 'error'
   // Compressed variant shortens the CSS choreography via one variable.
-  const speed = signedIn ? 0.59 : 1
+  const speed = signedIn ? 0.55 : 1
 
   const skip = () => {
     skipRef.current = true
@@ -172,9 +189,7 @@ export function DoorIntro({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      {/* The splash v6: cream field, exact kit logo small and
-          centered, letterspaced ink wordmark, thin amber rule,
-          small tagline. No artwork, no glow, no effects. */}
+      {/* Umar's cinematic intro, faithfully integrated. */}
       <div
         role="button"
         tabIndex={0}
@@ -187,57 +202,81 @@ export function DoorIntro({ children }: { children: ReactNode }) {
             skip()
           }
         }}
-        className="fixed inset-0 z-[100] flex cursor-pointer items-center justify-center overflow-hidden"
+        className={`nm-cine-stage fixed inset-0 z-[100] cursor-pointer overflow-hidden ${
+          reduced ? 'nm-cine-static' : ''
+        }`}
         style={
           {
             opacity: exiting ? 0 : 1,
             transition: exiting ? `opacity ${runTiming.exitMs}ms ${DOOR_EASE}` : undefined,
             pointerEvents: exiting ? 'none' : undefined,
-            background: '#F6EBDD',
             willChange: 'opacity',
             '--nm-door-speed': speed,
           } as React.CSSProperties
         }
       >
-        <div
-          className={`flex flex-col items-center px-6 ${reduced ? '' : 'nm-door-minimal'}`}
-          style={{ willChange: 'transform, opacity' }}
-        >
-          <img
-            src={logoSymbol}
-            alt=""
-            aria-hidden
-            data-door-logo="true"
-            draggable={false}
-            width={72}
-            height={72}
-          />
-          <p
-            className="font-display mt-7 text-center text-sm font-semibold tracking-[0.42em] uppercase sm:text-base"
-            style={{ color: '#3A2218', textIndent: '0.42em' }}
-          >
-            NeighborMart
-          </p>
-          <div
-            aria-hidden
-            data-door-rule="true"
-            style={{ width: 48, height: 1, marginTop: 18, background: '#D99A2B' }}
-          />
-          <p
-            className="font-display mt-4 text-center text-sm font-light tracking-[0.08em]"
-            style={{ color: 'rgba(58, 34, 24, 0.72)' }}
-          >
-            {APP_TAGLINE}
-          </p>
+        <div className="nm-cine-portal" aria-hidden data-door-portal="true">
+          <div className="nm-cine-portal-in">
+            {CINE_DUST.map((d, i) => (
+              <i
+                key={i}
+                className="nm-cine-dust"
+                style={
+                  {
+                    left: `${d.left}%`,
+                    '--t': `${d.delay}s`,
+                    '--x': `${d.x}px`,
+                  } as React.CSSProperties
+                }
+              />
+            ))}
+          </div>
+          <div className="nm-cine-portal-outline" />
+          <div className="nm-cine-line" />
+        </div>
+
+        <div className="nm-cine-content">
+          <div className="nm-cine-word" aria-label="NeighborMart" data-door-wordmark="true">
+            {'NeighborMart'.split('').map((c, k) => (
+              <span
+                key={k}
+                className={k >= 8 ? 'nm-cine-word-accent' : undefined}
+                style={{ '--k': k } as React.CSSProperties}
+              >
+                {c}
+              </span>
+            ))}
+          </div>
+          <div className="nm-cine-rule" aria-hidden data-door-rule="true" />
+          <div className="nm-cine-tag">Borrow · Rent · Buy · Sell</div>
+          <p className="nm-cine-lede">{APP_TAGLINE}</p>
+          <div className="nm-cine-grid">
+            {CINE_CARDS.map((card, i) => (
+              <div
+                key={card.n}
+                className="nm-cine-card"
+                style={{ '--i': i } as React.CSSProperties}
+                onPointerMove={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect()
+                  e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
+                  e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)
+                }}
+              >
+                <small>{card.n}</small>
+                <span className="nm-cine-card-emoji" aria-hidden>
+                  {card.emoji}
+                </span>
+                <b>{card.title}</b>
+                <i>{card.sub}</i>
+              </div>
+            ))}
+          </div>
           {failed ? (
             <div
               className="mt-8 flex flex-col items-center gap-3"
               onClick={(e) => e.stopPropagation()}
             >
-              <p
-                className="max-w-xs text-center text-sm"
-                style={{ color: 'rgba(58, 34, 24, 0.85)' }}
-              >
+              <p className="nm-cine-note max-w-xs text-center text-sm">
                 We couldn&apos;t open the door — the neighborhood didn&apos;t load. Check your
                 connection and try again.
               </p>
@@ -253,12 +292,15 @@ export function DoorIntro({ children }: { children: ReactNode }) {
           ) : (
             slow &&
             phase === 'loading' && (
-              <p className="mt-8 text-sm" style={{ color: 'rgba(58, 34, 24, 0.85)' }}>
+              <p className="nm-cine-note mt-8 text-sm">
                 This is taking longer than usual…
               </p>
             )
           )}
         </div>
+        <p className="nm-cine-skip" aria-hidden>
+          Tap to skip
+        </p>
       </div>
     </>
   )

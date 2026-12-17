@@ -11,8 +11,9 @@ import 'package:neighbor_mart/state/app_state.dart';
 import 'package:neighbor_mart/ui/features/auth/landing_screen.dart';
 import 'package:neighbor_mart/ui/features/onboarding/door_intro.dart';
 
-/// Tests for the Open Door intro v3: the real destination is
-/// mounted (unscaled, input-blocked) beneath the simple splash
+/// Tests for Umar's cinematic NeighborMart intro: the real
+/// destination is mounted (unscaled, input-blocked) beneath
+/// the dark cinematic splash
 /// from frame 0, the splash fades out once ready, tap-to-skip
 /// and the signed-in short path work, the final frame is
 /// pixel-identical to the standalone destination (shared
@@ -87,7 +88,7 @@ void main() {
   Future<int> pumpUntil(
     WidgetTester tester,
     bool Function() condition, {
-    int maxMs = 6000,
+    int maxMs = 9000,
   }) async {
     var elapsed = 0;
     while (!condition() && elapsed < maxMs) {
@@ -118,8 +119,8 @@ void main() {
       ),
     );
     expect(absorbs.any((a) => a.absorbing), isTrue);
-    // …and NOT miniaturised: v3 has no zoom-through, so no
-    // Transform ancestor scales the destination at all.
+    // …and NOT miniaturised: the camera zoom scales only the
+    // portal, never the destination beneath it.
     final transforms = tester.widgetList<Transform>(
       find.ancestor(
         of: find.text('DESTINATION'),
@@ -139,10 +140,11 @@ void main() {
 
   testWidgets('renders in dark mode without errors', (tester) async {
     final gate = Completer<void>();
+    var completed = false;
     await tester.pumpWidget(
       harness(
         bootstrap: () => gate.future,
-        onComplete: () {},
+        onComplete: () => completed = true,
         theme: buildDarkAppTheme(),
       ),
     );
@@ -150,7 +152,8 @@ void main() {
     expect(find.text(kAppTagline), findsOneWidget);
     expect(tester.takeException(), isNull);
     gate.complete();
-    await tester.pump(const Duration(seconds: 3));
+    await pumpUntil(tester, () => completed);
+    expect(completed, isTrue);
   });
 
   testWidgets('fades into the destination once the bootstrap lands', (
@@ -160,14 +163,14 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () async {}, onComplete: () => completed = true),
     );
-    // Signed-out hold is 1100 ms, then a 300 ms fade:
-    // not done at 1.1 s…
-    await tester.pump(const Duration(milliseconds: 1100));
+    // Signed-out hold is 5600 ms, then a 400 ms fade:
+    // not done at 5.6 s…
+    await tester.pump(const Duration(milliseconds: 5600));
     expect(completed, isFalse);
-    // …but hold + fade (1.4 s total) lands right after.
+    // …but hold + fade (6 s total) lands right after.
     final rest = await pumpUntil(tester, () => completed, maxMs: 3000);
     expect(completed, isTrue);
-    expect(rest, lessThan(700));
+    expect(rest, lessThan(900));
     // The intro is gone; only the destination remains.
     expect(find.text('DESTINATION'), findsOneWidget);
     expect(find.text(kAppTagline), findsNothing);
@@ -179,11 +182,11 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () async {}, onComplete: () => completed = true),
     );
-    final elapsed = await pumpUntil(tester, () => completed, maxMs: 4000);
+    final elapsed = await pumpUntil(tester, () => completed, maxMs: 9000);
     expect(completed, isTrue);
-    // Hold 1100 + fade 300 = 1.4 s v6 sequence.
-    expect(elapsed, greaterThanOrEqualTo(1300));
-    expect(elapsed, lessThanOrEqualTo(1650));
+    // Hold 5600 + fade 400 = 6 s cinematic sequence.
+    expect(elapsed, greaterThanOrEqualTo(5900));
+    expect(elapsed, lessThanOrEqualTo(6400));
   });
 
   testWidgets('tap skips the choreography', (tester) async {
@@ -211,7 +214,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(completed, isFalse); // still waiting on the bootstrap
     gate.complete();
-    await pumpUntil(tester, () => completed, maxMs: 800);
+    await pumpUntil(tester, () => completed, maxMs: 1200);
     expect(completed, isTrue);
   });
 
@@ -224,11 +227,12 @@ void main() {
         onComplete: () => completed = true,
       ),
     );
-    // Short path: hold 650 + fade 300 ≈ 0.95 s — well inside
-    // the signed-out bounds above.
-    final elapsed = await pumpUntil(tester, () => completed, maxMs: 2500);
+    // Compressed 0.55x path: hold 3080 + fade 350 ≈ 3.43 s —
+    // well inside the signed-out bounds above.
+    final elapsed = await pumpUntil(tester, () => completed, maxMs: 6000);
     expect(completed, isTrue);
-    expect(elapsed, lessThanOrEqualTo(1300));
+    expect(elapsed, greaterThanOrEqualTo(3300));
+    expect(elapsed, lessThanOrEqualTo(3800));
   });
 
   testWidgets('destination input is blocked during the intro', (tester) async {
@@ -255,7 +259,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(taps, 0);
     // After the intro completes the same button fires.
-    await pumpUntil(tester, () => completed, maxMs: 3000);
+    await pumpUntil(tester, () => completed, maxMs: 9000);
     expect(completed, isTrue);
     await tester.tap(find.text('TAP TARGET'));
     await tester.pump();
@@ -323,6 +327,30 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('end state fits a small 360x640 screen', (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final gate = Completer<void>();
+    var completed = false;
+    await tester.pumpWidget(
+      harness(bootstrap: () => gate.future, onComplete: () => completed = true),
+    );
+    // Drive to the settled end state (cards risen) while the
+    // bootstrap is still pending, so the splash holds it.
+    await tester.pump(const Duration(milliseconds: 5600));
+    expect(find.text('BORROW · RENT · BUY · SELL'), findsOneWidget);
+    expect(find.text(kAppTagline), findsOneWidget);
+    expect(find.text('Items & Tools'), findsOneWidget);
+    expect(find.text('Vehicles'), findsOneWidget);
+    expect(find.text('Properties'), findsOneWidget);
+    expect(find.text('Arenas'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    gate.complete();
+    await pumpUntil(tester, () => completed);
+    expect(completed, isTrue);
+  });
+
   group('final frame goldens', () {
     Widget landingHarness({
       required AppState state,
@@ -344,7 +372,7 @@ void main() {
       // Stepped 25 ms pumps so the animations land
       // deterministically on their final frame.
       var elapsed = 0;
-      while (!completed() && elapsed < 4000) {
+      while (!completed() && elapsed < 9000) {
         await tester.pump(const Duration(milliseconds: 25));
         elapsed += 25;
       }
