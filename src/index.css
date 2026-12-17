@@ -314,44 +314,74 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* Open Door intro v3 (src/components/DoorIntro.tsx) — radically      */
-/* simple after v1/v2 read as laggy: NO zoom-through, dust, grain,    */
-/* blur or per-letter motion. Three transform/opacity motions only,   */
-/* one easing curve. Durations scale via --nm-door-speed (signed-in   */
-/* runs the compressed variant).                                      */
+/* Open Door intro v4 (src/components/DoorIntro.tsx) — premium        */
+/* cinematic arch, still transform/opacity only: NO zoom-through,     */
+/* dust, grain, blur or per-letter motion (v1/v2 read as laggy; v3    */
+/* read as plain). Static gradients, one easing curve. Durations      */
+/* scale via --nm-door-speed (signed-in runs the compressed variant). */
 /* ------------------------------------------------------------------ */
 
-@keyframes nm-door-line {
-  from { transform: scaleX(0); opacity: 0; }
-  to { transform: scaleX(1); opacity: 1; }
+@keyframes nm-door-arch {
+  from { transform: scale(1.04); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
 }
-.nm-door-line {
-  transform-origin: center;
-  animation: nm-door-line calc(0.7s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
+.nm-door-arch {
+  animation: nm-door-arch calc(0.9s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes nm-door-logo {
-  from { transform: scale(0.96); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
+  from { transform: translateY(12px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 .nm-door-logo {
   animation: nm-door-logo calc(0.8s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.25s * var(--nm-door-speed, 1)) both;
 }
 
+@keyframes nm-door-sweep {
+  from { transform: translateX(-160%) skewX(-18deg); opacity: 0; }
+  25% { opacity: 0.5; }
+  to { transform: translateX(260%) skewX(-18deg); opacity: 0; }
+}
+.nm-door-sweep {
+  animation: nm-door-sweep calc(0.9s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.5s * var(--nm-door-speed, 1)) both;
+}
+
+@keyframes nm-door-floor {
+  from { transform: scaleX(0.7); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+.nm-door-floor {
+  transform-origin: center;
+  animation: nm-door-floor calc(0.8s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.3s * var(--nm-door-speed, 1)) both;
+}
+
+@keyframes nm-door-rule {
+  from { transform: scaleX(0); opacity: 0; }
+  to { transform: scaleX(1); opacity: 1; }
+}
+.nm-door-rule {
+  transform-origin: center;
+  animation: nm-door-rule calc(0.6s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.7s * var(--nm-door-speed, 1)) both;
+}
+
 @keyframes nm-door-words {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 .nm-door-words {
-  animation: nm-door-words calc(0.6s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.65s * var(--nm-door-speed, 1)) both;
+  animation: nm-door-words calc(0.7s * var(--nm-door-speed, 1)) cubic-bezier(0.22, 1, 0.36, 1) calc(0.75s * var(--nm-door-speed, 1)) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nm-door-line,
+  .nm-door-arch,
   .nm-door-logo,
+  .nm-door-sweep,
+  .nm-door-floor,
+  .nm-door-rule,
   .nm-door-words {
     animation: none;
   }
+  .nm-door-sweep { opacity: 0; }
 }
 
 /* ------------------------------------------------------------------ */

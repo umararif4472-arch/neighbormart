@@ -6,28 +6,27 @@ import 'package:flutter/material.dart';
 import '../../../core/config.dart';
 import '../../../core/theme/app_theme.dart';
 
-/// The "Open Door" intro v3 — radically simple, premium, smooth.
+/// The "Open Door" intro v4 — premium cinematic arch, smooth.
 ///
-/// Umar found v1/v2 laggy/steppy (zoom-through doorway, dust
-/// motes, per-letter tagline, grain, blur). All of that is gone.
-/// The whole sequence is three composited transform/opacity
-/// motions on a static dark backdrop, one shared easing curve
-/// cubic(0.22, 1, 0.36, 1):
+/// v1/v2 read as laggy/steppy (zoom-through, dust motes,
+/// per-letter tagline, grain, blur); v3 was smooth but plain.
+/// v4 keeps the transform/opacity-only rule and static
+/// gradients, one easing curve cubic(0.22, 1, 0.36, 1), and
+/// adds the luxury layer: a large arched doorway of warm
+/// cream-to-amber light with a thin gold outline and soft
+/// floor reflection, the exact kit logo fading + rising inside
+/// it, one gentle light sweep across the arch, letterspaced
+/// NEIGHBORMART, a thin gold rule, light italic tagline — then
+/// the whole splash fades out over the real destination
+/// (mounted underneath from frame 0, unscaled, input-blocked
+/// until the fade ends).
 ///
-///   1. a thin amber light line grows horizontally (scaleX 0 → 1)
-///   2. the kit door logo fades in, scaling 0.96 → 1.0
-///   3. wordmark + tagline fade in as one block (never per-letter)
-///   4. once the bootstrap is ready and the hold has elapsed, the
-///      whole splash fades out over the real destination (mounted
-///      underneath from frame 0, unscaled, input-blocked until
-///      the fade ends; the final frame is the plain destination)
-///
-/// Signed-out total ≈ 1.6 s; signed-in compressed to ≈ 1.05 s.
-/// A tap skips straight to the fade. Slow loads hold the settled
-/// splash (8 s note); a bootstrap failure offers a retry.
-/// Reduced motion: everything static, plain cross-fade. Cold
-/// start only: this lives at the root gate and is removed the
-/// moment it completes.
+/// Signed-out total 1.8 s; signed-in compressed to ≈ 1.15 s.
+/// A tap skips straight to the fade. Slow loads hold the
+/// settled splash (8 s note); a bootstrap failure offers a
+/// retry. Reduced motion: everything static, plain cross-fade.
+/// Cold start only: this lives at the root gate and is removed
+/// the moment it completes.
 class DoorIntro extends StatefulWidget {
   /// Runs the app's real bootstrap. Called on mount and again if
   /// the user taps Retry after a failure.
@@ -63,13 +62,13 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   static const _ease = Cubic(0.22, 1, 0.36, 1);
 
   // Timings (ms): the enter choreography runs inside the hold;
-  // total = hold + exit fade = 1600 signed out, 1050 signed in.
-  int get _holdMs => widget.signedIn ? 750 : 1250;
+  // total = hold + exit fade = 1800 signed out, 1150 signed in.
+  int get _holdMs => widget.signedIn ? 850 : 1450;
   int get _exitMs => widget.signedIn ? 300 : 350;
 
   late final AnimationController _enter = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1250),
+    duration: const Duration(milliseconds: 1450),
   );
   late final AnimationController _fade = AnimationController(
     vsync: this,
@@ -208,13 +207,27 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     return AnimatedBuilder(
       animation: Listenable.merge([_enter, _fade]),
       builder: (context, _) {
-        // Motion windows as fractions of the 1250 ms hold:
-        // line 0–700, logo 250–1050, words 650–1250. The signed-in
-        // hold compresses all three proportionally.
-        final lineT = _motion(0, 0.56);
-        final logoT = _motion(0.2, 0.84);
+        // Motion windows as fractions of the 1450 ms hold:
+        // arch 0–900, logo 250–1050, sweep 500–1400, floor
+        // 300–1100, rule 700–1300, words 750–1450. The signed-in
+        // hold compresses all of them proportionally.
+        final archT = _motion(0, 0.62);
+        final logoT = _motion(0.17, 0.72);
+        final sweepT = _motion(0.34, 0.97);
+        final floorT = _motion(0.21, 0.76);
+        final ruleT = _motion(0.48, 0.9);
         final wordsT = _motion(0.52, 1);
         final splashOpacity = (1 - _fade.value).clamp(0.0, 1.0);
+        final archWidth = math.min(
+          320.0,
+          MediaQuery.of(context).size.width - 48,
+        );
+        // Cap by viewport height too (web uses 52vh) so the
+        // wordmark and any retry button stay on screen.
+        final archHeight = math.min(
+          archWidth * 430 / 320,
+          MediaQuery.of(context).size.height * 0.52,
+        );
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -223,8 +236,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
             RepaintBoundary(
               child: AbsorbPointer(absorbing: true, child: widget.child),
             ),
-            // The splash: static dark backdrop, three gentle
-            // motions, then the whole layer fades out.
+            // The splash: deep vignette, cinematic arch, then
+            // the whole layer fades out.
             Opacity(
               opacity: splashOpacity,
               child: RepaintBoundary(
@@ -237,9 +250,9 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                         center: Alignment(0, -0.16),
                         radius: 1.05,
                         colors: [
-                          Color(0xFF3A1C0E),
-                          Color(0xFF241108),
-                          Color(0xFF140905),
+                          Color(0xFF33200F),
+                          Color(0xFF211208),
+                          Color(0xFF1A0F0A),
                         ],
                         stops: [0, 0.55, 1],
                       ),
@@ -251,81 +264,246 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              // Kit door logo, fading + scaling
-                              // 0.96 → 1.0. Static art, painted once.
+                              // The arched doorway: static warm
+                              // light, thin gold outline, kit logo
+                              // centred inside, one light sweep.
+                              // Only transform/opacity move.
                               Opacity(
-                                opacity: logoT,
+                                opacity: archT,
                                 child: Transform.scale(
-                                  scale: 0.96 + 0.04 * logoT,
-                                  child: const SizedBox(
-                                    width: 176,
-                                    height: 176,
-                                    child: CustomPaint(
-                                      painter: _DoorLogoPainter(),
+                                  scale: 1.04 - 0.04 * archT,
+                                  child: Container(
+                                    width: archWidth,
+                                    height: archHeight,
+                                    decoration: BoxDecoration(
+                                      borderRadius: const BorderRadius.only(
+                                        topLeft: Radius.circular(999),
+                                        topRight: Radius.circular(999),
+                                        bottomLeft: Radius.circular(20),
+                                        bottomRight: Radius.circular(20),
+                                      ),
+                                      border: Border.all(
+                                        color: AppColors.brandAmber.withValues(
+                                          alpha: 0.65,
+                                        ),
+                                      ),
+                                      gradient: const LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Color(0xFFFFF6E3),
+                                          AppColors.cream,
+                                          Color(0xFFEFC27E),
+                                          AppColors.brandAmber,
+                                        ],
+                                        stops: [0, 0.34, 0.72, 1],
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x73000000),
+                                          blurRadius: 80,
+                                          offset: Offset(0, 30),
+                                        ),
+                                      ],
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: const BorderRadius.only(
+                                        topLeft: Radius.circular(999),
+                                        topRight: Radius.circular(999),
+                                        bottomLeft: Radius.circular(20),
+                                        bottomRight: Radius.circular(20),
+                                      ),
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          // Inner gold hairline arch.
+                                          Positioned.fill(
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(12),
+                                              child: DecoratedBox(
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      const BorderRadius.only(
+                                                        topLeft:
+                                                            Radius.circular(
+                                                              999,
+                                                            ),
+                                                        topRight:
+                                                            Radius.circular(
+                                                              999,
+                                                            ),
+                                                        bottomLeft:
+                                                            Radius.circular(14),
+                                                        bottomRight:
+                                                            Radius.circular(14),
+                                                      ),
+                                                  border: Border.all(
+                                                    color: AppColors
+                                                        .terracottaDark
+                                                        .withValues(
+                                                          alpha: 0.35,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          // Kit logo fading + rising.
+                                          Center(
+                                            child: Opacity(
+                                              opacity: logoT,
+                                              child: Transform.translate(
+                                                offset: Offset(
+                                                  0,
+                                                  12 * (1 - logoT),
+                                                ),
+                                                child: const SizedBox(
+                                                  width: 220,
+                                                  height: 220,
+                                                  child: CustomPaint(
+                                                    painter: _DoorLogoPainter(),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          // Light sweep across arch.
+                                          if (!_reduceMotion)
+                                            Positioned(
+                                              top: 0,
+                                              bottom: 0,
+                                              left: 0,
+                                              width: 144,
+                                              child: Opacity(
+                                                opacity:
+                                                    (sweepT <= 0 || sweepT >= 1)
+                                                    ? 0
+                                                    : 0.5 *
+                                                          math.sin(
+                                                            math.pi * sweepT,
+                                                          ),
+                                                child: Transform.translate(
+                                                  offset: Offset(
+                                                    -230 + 690 * sweepT,
+                                                    0,
+                                                  ),
+                                                  child: Transform(
+                                                    transform: Matrix4.skewX(
+                                                      -0.32,
+                                                    ),
+                                                    child: const DecoratedBox(
+                                                      decoration: BoxDecoration(
+                                                        gradient:
+                                                            LinearGradient(
+                                                              colors: [
+                                                                Color(
+                                                                  0x00FFFFFF,
+                                                                ),
+                                                                Color(
+                                                                  0x8CFFFFFF,
+                                                                ),
+                                                                Color(
+                                                                  0x00FFFFFF,
+                                                                ),
+                                                              ],
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 28),
-                              // Thin amber light line growing
-                              // horizontally from the centre.
+                              const SizedBox(height: 14),
+                              // Soft floor light reflection.
                               Opacity(
-                                opacity: lineT,
+                                opacity: floorT,
                                 child: Transform.scale(
-                                  scaleX: lineT,
+                                  scaleX: 0.7 + 0.3 * floorT,
                                   child: Container(
-                                    width: 180,
-                                    height: 2,
+                                    width: 260,
+                                    height: 26,
                                     decoration: const BoxDecoration(
                                       borderRadius: BorderRadius.all(
-                                        Radius.circular(9999),
+                                        Radius.elliptical(130, 13),
                                       ),
-                                      gradient: LinearGradient(
+                                      gradient: RadialGradient(
                                         colors: [
-                                          Color(0x00D99A2B),
-                                          AppColors.brandAmber,
-                                          Color(0xFFFFE9C4),
-                                          AppColors.brandAmber,
+                                          Color(0x73D99A2B),
+                                          Color(0x1FD99A2B),
                                           Color(0x00D99A2B),
                                         ],
-                                        stops: [0, 0.22, 0.5, 0.78, 1],
+                                        stops: [0, 0.55, 0.75],
                                       ),
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 28),
-                              // Wordmark + tagline, one fade.
+                              const SizedBox(height: 24),
+                              // Wordmark, gold rule, tagline —
+                              // whole blocks, one fade + rise.
                               Opacity(
                                 opacity: wordsT,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Text(
-                                      'NEIGHBORMART',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: 5.2,
-                                        color: AppColors.cream,
+                                child: Transform.translate(
+                                  offset: Offset(0, 8 * (1 - wordsT)),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Text(
+                                        'NEIGHBORMART',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 7,
+                                          color: AppColors.cream,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      kAppTagline,
-                                      textAlign: TextAlign.center,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium
-                                          ?.copyWith(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w500,
-                                            letterSpacing: 2.4,
-                                            color: AppColors.cream,
+                                      const SizedBox(height: 14),
+                                      Opacity(
+                                        opacity: ruleT,
+                                        child: Transform.scale(
+                                          scaleX: ruleT,
+                                          child: Container(
+                                            width: 120,
+                                            height: 1,
+                                            decoration: const BoxDecoration(
+                                              gradient: LinearGradient(
+                                                colors: [
+                                                  Color(0x00D99A2B),
+                                                  AppColors.brandAmber,
+                                                  Color(0xFFFFE9C4),
+                                                  AppColors.brandAmber,
+                                                  Color(0x00D99A2B),
+                                                ],
+                                                stops: [0, 0.3, 0.5, 0.7, 1],
+                                              ),
+                                            ),
                                           ),
-                                    ),
-                                  ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Text(
+                                        kAppTagline,
+                                        textAlign: TextAlign.center,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium
+                                            ?.copyWith(
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w300,
+                                              fontStyle: FontStyle.italic,
+                                              letterSpacing: 2.2,
+                                              color: AppColors.cream,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                               // Slow / failure slot — reserved height

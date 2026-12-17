@@ -1,11 +1,11 @@
 /**
- * DoorIntro v3 — radically simple premium splash.
+ * DoorIntro v4 — premium cinematic arch splash.
  *
  * No jsdom / testing-library is installed in this repo and the suite
  * runs in a node environment, so coverage is at two levels:
  *  - SSR (react-dom/server): the wrapped page is present beneath the
  *    splash from the first render, unscaled; the splash renders the
- *    kit logo, amber line and whole-block tagline — and none of the
+ *    arched doorway, kit logo, gold rule and whole-block tagline — and none of the
  *    removed v1/v2 machinery (wall cutout, dust, per-letter spans).
  *  - Pure helpers exported from DoorIntro: the session/?nointro
  *    replay gate, signed-in/out timings, stage transitions.
@@ -41,7 +41,8 @@ describe('DoorIntro SSR — real page beneath a simple splash', () => {
     expect(html).toContain('REAL PAGE MARKER')
     expect(html).toContain('data-door-destination="true"')
     expect(html).toContain('data-door-splash="true"')
-    expect(html).toContain('data-door-line="true"')
+    expect(html).toContain('data-door-arch="true"')
+    expect(html).toContain('data-door-rule="true"')
     expect(html.indexOf('data-door-destination')).toBeLessThan(html.indexOf('REAL PAGE MARKER'))
     // Tagline is one whole text node — no per-letter spans.
     expect(html).toContain('Everything behind the door')
@@ -87,13 +88,13 @@ describe('stage transitions', () => {
 })
 
 describe('timings', () => {
-  it('signed-out totals 1.6 seconds', () => {
-    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(1600)
+  it('signed-out totals 1.8 seconds', () => {
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(1800)
   })
-  it('signed-in is compressed to roughly 1.05 seconds', () => {
+  it('signed-in is compressed to roughly 1.15 seconds', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
-    expect(total).toBeGreaterThanOrEqual(950)
-    expect(total).toBeLessThanOrEqual(1150)
+    expect(total).toBeGreaterThanOrEqual(1050)
+    expect(total).toBeLessThanOrEqual(1250)
   })
   it('doorTiming picks the variant by session', () => {
     expect(doorTiming(true)).toBe(DOOR_TIMING_SIGNED_IN)
