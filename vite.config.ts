@@ -10,7 +10,10 @@ import { fileURLToPath, URL } from 'node:url'
 /**
  * Service-worker version stamping (Workstream A): public/sw.js ships
  * with a `__SW_VERSION__` placeholder; after the build has copied it
- * to dist/, replace the token with `neighbormart-<git short hash>`
+ * to dist/, replace the token with `neighbormart-<git short hash>-<build time>`
+ * (build time included: deploys built before their commit would
+ * otherwise stamp the previous commit and ship a byte-identical
+ * sw.js, so browsers would never see an update)
  * (timestamp fallback outside a git checkout). Every deploy therefore
  * gets a fresh cache namespace automatically — the old manual
  * "bump SW_VERSION" discipline is gone. The activate handler in sw.js
@@ -31,7 +34,7 @@ function swVersionStamp(): Plugin {
         stamp = ''
       }
       if (!stamp) stamp = `t${Date.now().toString(36)}`
-      const version = `neighbormart-${stamp}`
+      const version = `neighbormart-${stamp}-${Date.now().toString(36)}`
       const swPath = join(process.cwd(), 'dist', 'sw.js')
       const source = readFileSync(swPath, 'utf8')
       if (!source.includes('__SW_VERSION__')) {
