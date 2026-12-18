@@ -93,12 +93,12 @@ describe('stage transitions', () => {
 })
 
 describe('timings', () => {
-  it("signed-out totals ~3.5 seconds (wordmark overlaps door zoom)", () => {
-    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(3500)
+  it("signed-out totals ~3.0 seconds (wordmark rises during converge)", () => {
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(3000)
   })
   it('signed-in is compressed to 0.55x', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
-    expect(total).toBe(2033)
+    expect(total).toBe(1758)
   })
   it('doorTiming picks the variant by session', () => {
     expect(doorTiming(true)).toBe(DOOR_TIMING_SIGNED_IN)

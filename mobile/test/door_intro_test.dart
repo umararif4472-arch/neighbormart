@@ -163,11 +163,11 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () async {}, onComplete: () => completed = true),
     );
-    // Signed-out hold is 3150 ms, then a 350 ms fade:
-    // not done at 3.15 s…
-    await tester.pump(const Duration(milliseconds: 3150));
+    // Signed-out hold is 2650 ms, then a 350 ms fade:
+    // not done at 2.65 s…
+    await tester.pump(const Duration(milliseconds: 2650));
     expect(completed, isFalse);
-    // …but hold + fade (3.5 s total) lands right after.
+    // …but hold + fade (3.0 s total) lands right after.
     final rest = await pumpUntil(tester, () => completed, maxMs: 3000);
     expect(completed, isTrue);
     expect(rest, lessThan(900));
@@ -184,9 +184,10 @@ void main() {
     );
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 9000);
     expect(completed, isTrue);
-    // Hold 3150 + fade 350 = 3.5 s (wordmark overlaps zoom).
-    expect(elapsed, greaterThanOrEqualTo(3400));
-    expect(elapsed, lessThanOrEqualTo(3900));
+    // Hold 2650 + fade 350 = 3.0 s (wordmark rises during
+    // converge, before the portal zoom).
+    expect(elapsed, greaterThanOrEqualTo(2900));
+    expect(elapsed, lessThanOrEqualTo(3400));
   });
 
   testWidgets('tap skips the choreography', (tester) async {
@@ -227,12 +228,12 @@ void main() {
         onComplete: () => completed = true,
       ),
     );
-    // Compressed 0.55x path: hold 1733 + fade 300 ≈ 2.03 s —
+    // Compressed 0.55x path: hold 1458 + fade 300 ≈ 1.76 s —
     // well inside the signed-out bounds above.
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 6000);
     expect(completed, isTrue);
-    expect(elapsed, greaterThanOrEqualTo(1950));
-    expect(elapsed, lessThanOrEqualTo(2400));
+    expect(elapsed, greaterThanOrEqualTo(1680));
+    expect(elapsed, lessThanOrEqualTo(2150));
   });
 
   testWidgets('destination input is blocked during the intro', (tester) async {

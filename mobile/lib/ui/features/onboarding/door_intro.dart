@@ -20,12 +20,17 @@ import '../../../core/config.dart';
 /// converge into the one main doorway, which opens and zooms
 /// through to the wordmark. One integrated sequence.
 ///
-/// Umar, 2026-12-18: the wordmark at the END made it too
-/// long — letters now rise WHILE the portal zooms.
-/// Choreography is authored on the signed-out 3150 ms timeline;
-/// signed-in compresses the same fractions to 0.55x (1733 ms).
-/// Exit fade: 350 ms signed out, 300 ms signed in (~3.5 s /
-/// ~2.0 s totals). The real destination is mounted beneath
+/// Umar, 2026-12-18, exact choreography: "NeighborMart must
+/// write under door animation and when door fade and app or
+/// website open than NeighborMart also fade with that" — the
+/// wordmark sits UNDER the door, letters rise from ~1.2 s
+/// during the door animation (fully visible by ~2.0 s), the
+/// door zooms gently with opacity held, then door + wordmark
+/// fade together as one unit into the app.
+/// Choreography is authored on the signed-out 2650 ms timeline;
+/// signed-in compresses the same fractions to 0.55x (1458 ms).
+/// Exit fade: 350 ms signed out, 300 ms signed in (~3.0 s /
+/// ~1.76 s totals). The real destination is mounted beneath
 /// from frame 0, unscaled and input-blocked, and revealed by
 /// the whole-splash fade. Tap skips straight to the fade. Slow
 /// loads hold the settled end state (8 s note); a bootstrap
@@ -89,9 +94,9 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// The choreography is authored on this timeline (the HTML
   /// delays/durations in ms). Signed-in runs the same fractions
   /// in 0.55x the time.
-  static const _timelineMs = 3150;
+  static const _timelineMs = 2650;
 
-  int get _holdMs => widget.signedIn ? 1733 : _timelineMs;
+  int get _holdMs => widget.signedIn ? 1458 : _timelineMs;
   int get _exitMs => widget.signedIn ? 300 : 350;
 
   late final AnimationController _enter = AnimationController(
@@ -114,13 +119,13 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   Timer? _holdTimer;
   Timer? _slowTimer;
 
-  /// Position on the authored 3150 ms timeline, whatever the
+  /// Position on the authored 2650 ms timeline, whatever the
   /// wall-clock compression. Reduced motion parks the
   /// controller at 1, i.e. the static end state.
   double get _tMs => _enter.value * _timelineMs;
 
   /// Eased progress of one motion authored as [startMs]..[endMs]
-  /// on the 3150 ms timeline.
+  /// on the 2650 ms timeline.
   double _seg(double startMs, double endMs, [Curve curve = _ease]) {
     final raw = ((_tMs - startMs) / (endMs - startMs)).clamp(0.0, 1.0);
     return curve.transform(raw);
@@ -276,11 +281,30 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          _arches(),
-                          _portal(),
-                          // Above the portal: wordmark rises WHILE
-                          // the door zooms, not behind its glow.
-                          _content(context),
+                          // Door above, wordmark UNDER it
+                          // (Umar, 2026-12-18). The whole stage
+                          // is one Opacity unit, so door +
+                          // wordmark fade together into the app.
+                          Center(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(
+                                    width: 340,
+                                    height: 290,
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [_arches(), _portal()],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  _content(context),
+                                ],
+                              ),
+                            ),
+                          ),
                           if (_failed || _slow) _statusOverlay(context),
                         ],
                       ),
@@ -295,52 +319,36 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     );
   }
 
-  /// Wordmark, rule, tag and lede —
-  /// `.content` (max-width 420) centred on the stage, scrollable
-  /// so small screens and large text never overflow.
+  /// Wordmark, rule, tag and lede — written UNDER the door
+  /// (Umar, 2026-12-18), max-width 420, centred in the column
+  /// beneath the portal. The parent FittedBox scales the
+  /// whole door+wordmark unit down on small screens.
   Widget _content(BuildContext context) {
-    return SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxHeight < 680;
-          return SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 20,
-                    vertical: compact ? 24 : 40,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _wordmark(),
-                        SizedBox(height: compact ? 4 : 6),
-                        _rule(),
-                        const SizedBox(height: 14),
-                        _tag(),
-                        const SizedBox(height: 14),
-                        _lede(),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 420),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _wordmark(),
+            const SizedBox(height: 6),
+            _rule(),
+            const SizedBox(height: 14),
+            _tag(),
+            const SizedBox(height: 14),
+            _lede(),
+          ],
+        ),
       ),
     );
   }
 
   /// `.word`: Georgia 42px, letters rise from translateY(115%)
-  /// inside an overflow-hidden mask, staggered 25 ms from
-  /// 2.3 s — WHILE the portal zooms (2.25–2.95 s), not after
-  /// it (Umar, 2026-12-18). "Mart" in #e08a62.
+  /// inside an overflow-hidden mask, staggered 30 ms from
+  /// 1.2 s — WHILE the arches converge / light line grows,
+  /// fully visible by ~2.0 s, before the portal zoom
+  /// (Umar, 2026-12-18). "Mart" in #e08a62.
   Widget _wordmark() {
     const word = 'NeighborMart';
     return Semantics(
@@ -360,7 +368,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                     FractionalTranslation(
                       translation: Offset(
                         0,
-                        1.15 * (1 - _seg(2300 + k * 25, 2720 + k * 25)),
+                        1.15 * (1 - _seg(1200 + k * 30, 1650 + k * 30)),
                       ),
                       child: Text(
                         word[k],
@@ -383,10 +391,10 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   }
 
   /// `.rule`: 1px gold gradient line drawing out to 220px from
-  /// 2.65 s, still inside the zoom (scaleX — transform only).
+  /// 1.75 s, as the portal opens (scaleX — transform only).
   Widget _rule() {
     return Transform.scale(
-      scaleX: _seg(2650, 3050),
+      scaleX: _seg(1750, 2150),
       child: Container(
         width: 220,
         height: 1,
@@ -400,10 +408,10 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   }
 
   /// `.tag`: 11px, letter-spacing .34em, gold, fades in from
-  /// 2.8 s.
+  /// 1.9 s.
   Widget _tag() {
     return Opacity(
-      opacity: _seg(2800, 3150, Curves.ease),
+      opacity: _seg(1900, 2200, Curves.ease),
       child: const FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
@@ -420,9 +428,9 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   }
 
   /// `.lede`: italic Georgia 19px #d9c3b3, rises 10px from
-  /// 2.9 s.
+  /// 2.0 s.
   Widget _lede() {
-    final t = _seg(2900, 3150);
+    final t = _seg(2000, 2300);
     return Opacity(
       opacity: t,
       child: Transform.translate(
@@ -444,23 +452,24 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
 
   /// The four sections as small arched doors that START the
   /// story (Umar, 2026-12-18): they rise and glow in a row
-  /// (0.05–1.15 s), then converge into the centre doorway
-  /// (1.15–1.75 s), fading as the main portal's line of light
-  /// takes over. Transform/opacity only.
+  /// (0.05–1.05 s), then converge into the centre doorway
+  /// (1.05–1.6 s) WHILE the wordmark letters rise over them,
+  /// fading as the main portal's line of light takes over.
+  /// Transform/opacity only.
   Widget _arches() {
-    if (_tMs >= 1750) return const SizedBox.shrink();
+    if (_tMs >= 1600) return const SizedBox.shrink();
     const cats = [
       ('🧰', 'ITEMS'),
       ('🚗', 'VEHICLES'),
       ('🏠', 'PROPERTIES'),
       ('🏟️', 'ARENAS'),
     ];
-    final converge = _seg(1150, 1750);
+    final converge = _seg(1050, 1600);
     // Labels/emoji fade out BEFORE the arches move, and the
     // arches shrink + fade as they merge — no overlapping text
     // pile-up at the centre (Umar phone video, 2026-12-18).
-    final labelFade = 1 - _seg(1000, 1200, Curves.ease);
-    final convergeFade = 1 - _seg(1300, 1700, Curves.ease);
+    final labelFade = 1 - _seg(950, 1150, Curves.ease);
+    final convergeFade = 1 - _seg(1200, 1550, Curves.ease);
     return IgnorePointer(
       child: Center(
         child: SizedBox(
@@ -580,33 +589,41 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   }
 
   /// `.portal`: 200x290 centred arch. The line of light grows
-  /// (1.45–1.85 s, as the category arches converge), the arch
-  /// clip opens from a centre sliver (1.65–2.25 s) over the warm radial glow with 16 dust motes
-  /// drifting up, the gold outline fades in (1.95–2.35 s), then
-  /// the camera zooms scale 1→10 fading out (2.25–2.95 s)
-  /// WHILE the wordmark letters rise over it.
+  /// (1.35–1.75 s, as the category arches converge and the
+  /// wordmark rises), the arch clip opens from a centre sliver
+  /// (1.55–2.15 s) over the warm radial glow with 16 dust
+  /// motes drifting up, the gold outline fades in
+  /// (1.85–2.25 s), then the door zooms gently scale 1→1.35
+  /// (2.1–2.65 s) with opacity HELD — it never fades away
+  /// alone; door + wordmark under it fade together as one
+  /// unit in the whole-splash exit fade into the app.
   Widget _portal() {
     // Hidden while the category arches open the story; the
-    // line of light appears as they converge (1.45 s).
-    if (_tMs < 1450 || _tMs >= 2950) return const SizedBox.shrink();
-    final zoomRaw = ((_tMs - 2250) / 700).clamp(0.0, 1.0);
+    // line of light appears as they converge (1.35 s).
+    // No end cutoff: the door stays through the exit fade so
+    // it fades together with the wordmark under it.
+    if (_tMs < 1350) return const SizedBox.shrink();
+    final zoomRaw = ((_tMs - 2100) / 550).clamp(0.0, 1.0);
     final zoom = _zoomEase.transform(zoomRaw);
-    // zoom keyframes: opacity holds to 45%, then fades to 0
-    // so the rising wordmark shows through the light.
-    final portalOpacity = zoomRaw <= 0.45 ? 1.0 : 1 - (zoomRaw - 0.45) / 0.55;
-    final open = _seg(1650, 2250);
+    // Opacity held at 1 through the zoom: door + wordmark
+    // fade together in the exit fade, never separately.
+    const portalOpacity = 1.0;
+    final open = _seg(1550, 2150);
     // clip-path inset(0 49.6% 0 49.6%) -> inset(0 0 0 0)
     final halfWidth = 0.004 + 0.496 * open;
-    final lineGrow = _seg(1450, 1850);
-    final lineOpacity = 1 - _seg(2000, 2250, Curves.ease);
-    final outlineOpacity = _seg(1950, 2350, Curves.ease);
+    final lineGrow = _seg(1350, 1750);
+    final lineOpacity = 1 - _seg(1900, 2150, Curves.ease);
+    final outlineOpacity = _seg(1850, 2250, Curves.ease);
 
     return IgnorePointer(
       child: Center(
         child: Opacity(
           opacity: portalOpacity,
           child: Transform.scale(
-            scale: 1 + 9 * zoom,
+            // Grow upward from the door's base so the zoom
+            // never covers the wordmark written under it.
+            alignment: Alignment.bottomCenter,
+            scale: 1 + 0.35 * zoom,
             child: RepaintBoundary(
               child: SizedBox(
                 width: 200,
