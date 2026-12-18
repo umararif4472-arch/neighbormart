@@ -58,13 +58,37 @@ void main() {
               bootstrap: () async {},
               signedIn: false,
               onComplete: () => completed = true,
-              child: const Scaffold(
-                backgroundColor: Color(0xFFF6EBDD),
-                body: Center(
-                  child: Text(
-                    'NeighborMart',
-                    style: TextStyle(fontSize: 28, color: Color(0xFF3A2218)),
-                  ),
+              // Simple home mock so the fade-into-app reads
+              // clearly (no duplicate wordmark ghosting).
+              child: Scaffold(
+                backgroundColor: const Color(0xFFF6EBDD),
+                body: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      height: 84,
+                      color: const Color(0xFFA44B2D),
+                      alignment: Alignment.bottomLeft,
+                      padding: const EdgeInsets.all(16),
+                      child: const Text(
+                        'Home',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    for (var i = 0; i < 4; i++)
+                      Container(
+                        height: 92,
+                        margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -72,26 +96,26 @@ void main() {
         ),
       );
       await tester.pump();
-      final dir = Directory('/tmp/v15frames')..createSync(recursive: true);
+      final dir = Directory('/tmp/v16frames')..createSync(recursive: true);
       for (final f in dir.listSync()) {
         f.deleteSync();
       }
       const frameMs = 1000 / 60;
       var frame = 0;
-      // 3.4 s at 60 fps = 204 frames (splash + fade to home).
-      while (frame < 204) {
+      // 3.6 s at 60 fps = 216 frames (splash + fade to home).
+      while (frame < 216) {
         await tester.pump(const Duration(microseconds: 16667));
         final boundary =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         await tester.runAsync(() async {
           final image = await boundary.toImage(pixelRatio: 1.0);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-          File('/tmp/v15frames/frame_${frame.toString().padLeft(4, '0')}.png')
+          File('/tmp/v16frames/frame_${frame.toString().padLeft(4, '0')}.png')
               .writeAsBytesSync(bytes!.buffer.asUint8List());
           image.dispose();
         });
         frame++;
-        if (completed && frame > 195) break;
+        if (completed && frame > 207) break;
       }
       // ignore: avoid_print
       print(

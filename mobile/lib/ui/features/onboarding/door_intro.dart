@@ -24,13 +24,17 @@ import '../../../core/config.dart';
 /// write under door animation and when door fade and app or
 /// website open than NeighborMart also fade with that" — the
 /// wordmark sits UNDER the door, letters rise from ~1.2 s
-/// during the door animation (fully visible by ~2.0 s), the
-/// door zooms gently with opacity held, then door + wordmark
-/// fade together as one unit into the app.
-/// Choreography is authored on the signed-out 2650 ms timeline;
-/// signed-in compresses the same fractions to 0.55x (1458 ms).
-/// Exit fade: 350 ms signed out, 300 ms signed in (~3.0 s /
-/// ~1.76 s totals). The real destination is mounted beneath
+/// during the door animation (fully visible by ~2.0 s).
+/// Umar, 2026-12-18 (demo v15 verdict): the final door
+/// zoom-in + fade must go COMPLETE — the camera zooms fully
+/// through the doorway until the light fills the whole
+/// screen (never stopping part-way), the wordmark darkens
+/// against the filling light so it stays readable under the
+/// door, then door + wordmark fade together as one unit
+/// into the app.
+/// Choreography is authored on the signed-out 3000 ms timeline;
+/// signed-in compresses the same fractions to 0.55x (1650 ms).
+/// Exit fade: 300 ms (~3.3 s / ~1.95 s totals). The real destination is mounted beneath
 /// from frame 0, unscaled and input-blocked, and revealed by
 /// the whole-splash fade. Tap skips straight to the fade.
 /// HARD CAP (Umar, 2026-12-18, "It's stuck"): the fade fires
@@ -92,16 +96,13 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// His `--e` easing: cubic-bezier(.22, 1, .36, 1).
   static const _ease = Cubic(0.22, 1, 0.36, 1);
 
-  /// Camera-zoom easing: cubic-bezier(.7, 0, .84, 0).
-  static const _zoomEase = Cubic(0.7, 0, 0.84, 0);
-
   /// The choreography is authored on this timeline (the HTML
   /// delays/durations in ms). Signed-in runs the same fractions
   /// in 0.55x the time.
-  static const _timelineMs = 2650;
+  static const _timelineMs = 3000;
 
-  int get _holdMs => widget.signedIn ? 1458 : _timelineMs;
-  int get _exitMs => widget.signedIn ? 300 : 350;
+  int get _holdMs => widget.signedIn ? 1650 : _timelineMs;
+  int get _exitMs => 300;
 
   late final AnimationController _enter = AnimationController(
     vsync: this,
@@ -120,17 +121,39 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   bool? _lastReduceMotion;
   Timer? _holdTimer;
 
-  /// Position on the authored 2650 ms timeline, whatever the
+  /// Position on the authored 3000 ms timeline, whatever the
   /// wall-clock compression. Reduced motion parks the
   /// controller at 1, i.e. the static end state.
   double get _tMs => _enter.value * _timelineMs;
 
   /// Eased progress of one motion authored as [startMs]..[endMs]
-  /// on the 2650 ms timeline.
+  /// on the 3000 ms timeline.
   double _seg(double startMs, double endMs, [Curve curve = _ease]) {
     final raw = ((_tMs - startMs) / (endMs - startMs)).clamp(0.0, 1.0);
     return curve.transform(raw);
   }
+
+  /// Complete zoom-through progress (2.3–3.0 s): the camera
+  /// pushes through the doorway until the light fills the
+  /// screen. Suppressed for reduced motion and behind the
+  /// retry overlay, where the settled door is shown instead.
+  double get _zoomRaw {
+    if (_reduceMotion || _failed) return 0;
+    return ((_tMs - 2350) / 650).clamp(0.0, 1.0);
+  }
+
+  /// Power-curve zoom: fills the screen well before the end
+  /// (no bottom edge band mid-zoom), still accelerating
+  /// through the doorway to the complete fill.
+  double get _zoomScale => 1 + 5.5 * math.pow(_zoomRaw, 2.2);
+
+  /// How far the doorway light has filled the screen — drives
+  /// the cream bloom, the wordmark darkening against it, and
+  /// the outline/floor-glow handing over to the fill.
+  // Keyed to raw zoom time, not eased progress: the portal
+  // already covers the screen mid-zoom, so the light fill
+  // and wordmark darkening must keep pace with it.
+  double get _lightFill => ((_zoomRaw - 0.1) / 0.65).clamp(0.0, 1.0);
 
   @override
   void initState() {
@@ -278,6 +301,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
+                          _lightFillOverlay(),
                           // Door above, wordmark UNDER it
                           // (Umar, 2026-12-18). The whole stage
                           // is one Opacity unit, so door +
@@ -318,6 +342,36 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
           ],
         );
       },
+    );
+  }
+
+  /// Cream bloom that completes the zoom-through: as the
+  /// portal scales past the screen edges this fills the
+  /// corners, so the final frame is doorway light edge to
+  /// edge before door + wordmark fade together into the app.
+  Widget _lightFillOverlay() {
+    final t = _lightFill;
+    if (t <= 0) return const SizedBox.shrink();
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: math.min(1.0, math.pow(t, 1.5) * 1.15),
+          child: const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0, -0.1),
+                radius: 1.15,
+                colors: [
+                  Color(0xFFFFF8E6),
+                  Color(0xFFFFF3D6),
+                  Color(0xFFFFE9C4),
+                ],
+                stops: [0, 0.55, 1],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -364,7 +418,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
       bottom: -34,
       child: IgnorePointer(
         child: Opacity(
-          opacity: t,
+          opacity: t * (1 - _lightFill),
           child: SizedBox(
             height: 120,
             child: CustomPaint(painter: _FloorGlowPainter()),
@@ -406,7 +460,16 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                         height: 1.1,
                         fontWeight: FontWeight.w400,
                         letterSpacing: 0.4,
-                        color: k >= 8 ? _mart : _fg,
+                        // Darken against the filling doorway
+                        // light so the name stays readable
+                        // under the door until the joint fade.
+                        color: Color.lerp(
+                          k >= 8 ? _mart : _fg,
+                          k >= 8
+                              ? const Color(0xFFA44B2D)
+                              : const Color(0xFF3A2218),
+                          _lightFill,
+                        ),
                       ),
                     ),
                 ],
@@ -426,9 +489,13 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
       child: Container(
         width: 220,
         height: 1,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [Colors.transparent, _gold, Colors.transparent],
+            colors: [
+              Colors.transparent,
+              Color.lerp(_gold, const Color(0xFFA44B2D), _lightFill)!,
+              Colors.transparent,
+            ],
           ),
         ),
       ),
@@ -440,7 +507,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   Widget _tag() {
     return Opacity(
       opacity: _seg(2100, 2350, Curves.ease),
-      child: const FittedBox(
+      child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
           'BORROW · RENT · BUY · SELL',
@@ -450,7 +517,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
             fontWeight: FontWeight.w600,
             fontSize: 11,
             letterSpacing: 11 * 0.34,
-            color: _gold,
+            color: Color.lerp(_gold, const Color(0xFF8A5A1E), _lightFill),
           ),
         ),
       ),
@@ -465,7 +532,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
       opacity: t,
       child: Transform.translate(
         offset: Offset(0, 10 * (1 - t)),
-        child: const Text(
+        child: Text(
           kAppTagline,
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -473,7 +540,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
             fontFamilyFallback: _serifFallback,
             fontStyle: FontStyle.italic,
             fontSize: 19,
-            color: _ledeColor,
+            color: Color.lerp(_ledeColor, const Color(0xFF5E3A22), _lightFill),
           ),
         ),
       ),
@@ -650,9 +717,11 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// wordmark rises), the arch clip opens from a centre sliver
   /// (1.55–2.15 s) over the warm radial glow,
   /// the gold outline fades in
-  /// (1.85–2.25 s), then the door zooms gently scale 1→1.35
-  /// (2.1–2.65 s) with opacity HELD — it never fades away
-  /// alone; door + wordmark under it fade together as one
+  /// (1.85–2.25 s), then the camera zooms COMPLETELY through
+  /// the doorway (2.35–3.0 s, scale 1→6.5, accelerating) until
+  /// the light fills the screen — never stopping part-way
+  /// (Umar, demo v15 verdict). Opacity is HELD through the
+  /// zoom; door + wordmark under it fade together as one
   /// unit in the whole-splash exit fade into the app.
   Widget _portal() {
     // Hidden while the category arches open the story; the
@@ -660,8 +729,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     // No end cutoff: the door stays through the exit fade so
     // it fades together with the wordmark under it.
     if (_tMs < 1600) return const SizedBox.shrink();
-    final zoomRaw = ((_tMs - 2300) / 350).clamp(0.0, 1.0);
-    final zoom = _zoomEase.transform(zoomRaw);
+    final zoomScale = _zoomScale;
     // Opacity held at 1 through the zoom: door + wordmark
     // fade together in the exit fade, never separately.
     const portalOpacity = 1.0;
@@ -670,17 +738,20 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     final halfWidth = 0.004 + 0.496 * open;
     final lineGrow = _seg(1650, 2000);
     final lineOpacity = 1 - _seg(1880, 2040, Curves.ease);
-    final outlineOpacity = _seg(2050, 2400, Curves.ease);
+    final outlineOpacity = _seg(2050, 2400, Curves.ease) * (1 - _lightFill);
 
     return IgnorePointer(
       child: Center(
         child: Opacity(
           opacity: portalOpacity,
           child: Transform.scale(
-            // Grow upward from the door's base so the zoom
-            // never covers the wordmark written under it.
+            // Camera through the doorway, complete: anchored
+            // at the door's base so it grows upward past
+            // every screen edge while the wordmark under it
+            // stays clear, darkening against the light fill
+            // (bloom overlay) until the joint fade.
             alignment: Alignment.bottomCenter,
-            scale: 1 + 0.22 * zoom,
+            scale: zoomScale,
             child: RepaintBoundary(
               child: SizedBox(
                 width: 232,
@@ -707,7 +778,9 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                               // amber mid, dark rim, inner arch
                               // shadow — not a flat orange fill
                               // (v13 flaw).
-                              CustomPaint(painter: _PortalInteriorPainter()),
+                              CustomPaint(
+                                painter: _PortalInteriorPainter(_lightFill),
+                              ),
                             ],
                           ),
                         ),
@@ -822,23 +895,32 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
 /// soft vertical light rays and an inner arch shadow so
 /// the open door reads as depth, not a flat orange shape.
 class _PortalInteriorPainter extends CustomPainter {
+  /// 0 = settled doorway, 1 = zoomed fully through: the
+  /// interior brightens to cream light filling the screen.
+  final double lightFill;
+
+  const _PortalInteriorPainter(this.lightFill);
+
+  Color _lit(Color c, Color cream) => Color.lerp(c, cream, lightFill)!;
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    // Base: dark rim -> amber -> warm mid.
+    // Base: dark rim -> amber -> warm mid, brightening to
+    // cream as the camera passes through.
     canvas.drawRect(
       rect,
       Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(0, 0.55),
+        ..shader = RadialGradient(
+          center: const Alignment(0, 0.55),
           radius: 1.25,
           colors: [
-            Color(0xFFF2A257),
-            Color(0xFFC96A34),
-            Color(0xFF7D3820),
-            Color(0xFF3A1C0E),
+            _lit(const Color(0xFFF2A257), const Color(0xFFFFF3D6)),
+            _lit(const Color(0xFFC96A34), const Color(0xFFFFE3B0)),
+            _lit(const Color(0xFF7D3820), const Color(0xFFF7C489)),
+            _lit(const Color(0xFF3A1C0E), const Color(0xFFF2A257)),
           ],
-          stops: [0, 0.45, 0.78, 1],
+          stops: const [0, 0.45, 0.78, 1],
         ).createShader(rect),
     );
     // Cream core, low and centred — the light source.
@@ -904,7 +986,8 @@ class _PortalInteriorPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = width
-          ..color = const Color(0xFF2A1208).withValues(alpha: alpha),
+          ..color = const Color(0xFF2A1208)
+              .withValues(alpha: alpha * (1 - lightFill)),
       );
     }
     // Soft threshold glow — radial ellipse, no hard band.
@@ -946,7 +1029,7 @@ class _PortalInteriorPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PortalInteriorPainter old) => false;
+  bool shouldRepaint(_PortalInteriorPainter old) => old.lightFill != lightFill;
 }
 
 /// Elliptical warm spill on the floor beneath the door.

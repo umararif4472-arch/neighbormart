@@ -10,7 +10,8 @@ import 'package:neighbor_mart/ui/features/onboarding/door_intro.dart';
 /// colliding letters, door stopping half-open). Goldens at
 /// 0.5/1.0/1.5/2.0/2.5 s must show continuous progression:
 /// four arches -> converge + light line -> portal opening ->
-/// wordmark under door -> settled open door. Skipped in CI
+/// wordmark under door -> complete zoom-through, light
+/// filling the screen (demo v16). Skipped in CI
 /// (no font files there), verified locally where made.
 void main() {
   setUpAll(() async {
@@ -73,7 +74,7 @@ void main() {
       );
       // Timeline starts on the first presented frame.
       await tester.pump();
-      const steps = [500, 500, 500, 500, 500];
+      const steps = [500, 500, 500, 500, 500, 400];
       var t = 0;
       for (final step in steps) {
         await tester.pump(Duration(milliseconds: step));

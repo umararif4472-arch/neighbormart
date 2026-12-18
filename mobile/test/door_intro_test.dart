@@ -164,11 +164,11 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () async {}, onComplete: () => completed = true),
     );
-    // Signed-out hold is 2650 ms, then a 350 ms fade:
-    // not done at 2.65 s…
-    await tester.pump(const Duration(milliseconds: 2650));
+    // Signed-out hold is 3000 ms (complete zoom-through),
+    // then a 300 ms fade: not done at 3.0 s…
+    await tester.pump(const Duration(milliseconds: 3000));
     expect(completed, isFalse);
-    // …but hold + fade (3.0 s total) lands right after.
+    // …but hold + fade (3.3 s total) lands right after.
     final rest = await pumpUntil(tester, () => completed, maxMs: 3000);
     expect(completed, isTrue);
     expect(rest, lessThan(900));
@@ -185,10 +185,10 @@ void main() {
     );
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 9000);
     expect(completed, isTrue);
-    // Hold 2650 + fade 350 = 3.0 s (wordmark rises during
-    // converge, before the portal zoom).
-    expect(elapsed, greaterThanOrEqualTo(2900));
-    expect(elapsed, lessThanOrEqualTo(3400));
+    // Hold 3000 + fade 300 = 3.3 s (wordmark under door,
+    // complete zoom-through, fade together).
+    expect(elapsed, greaterThanOrEqualTo(3200));
+    expect(elapsed, lessThanOrEqualTo(3700));
   });
 
   testWidgets('tap skips the choreography', (tester) async {
@@ -227,12 +227,12 @@ void main() {
         onComplete: () => completed = true,
       ),
     );
-    // Compressed 0.55x path: hold 1458 + fade 300 ≈ 1.76 s —
+    // Compressed 0.55x path: hold 1650 + fade 300 ≈ 1.95 s —
     // well inside the signed-out bounds above.
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 6000);
     expect(completed, isTrue);
-    expect(elapsed, greaterThanOrEqualTo(1680));
-    expect(elapsed, lessThanOrEqualTo(2150));
+    expect(elapsed, greaterThanOrEqualTo(1850));
+    expect(elapsed, lessThanOrEqualTo(2350));
   });
 
   testWidgets('destination input is blocked during the intro', (tester) async {
@@ -288,7 +288,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('hard cap: fades by 3.2 s even if bootstrap never lands', (
+  testWidgets('hard cap: fades by 3.6 s even if bootstrap never lands', (
     tester,
   ) async {
     final gate = Completer<void>();
@@ -298,7 +298,7 @@ void main() {
     );
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 4000);
     expect(completed, isTrue);
-    expect(elapsed, lessThanOrEqualTo(3200));
+    expect(elapsed, lessThanOrEqualTo(3600));
     expect(find.text('DESTINATION'), findsOneWidget);
   });
 
