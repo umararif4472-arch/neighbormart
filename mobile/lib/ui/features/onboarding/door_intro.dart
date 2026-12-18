@@ -141,9 +141,24 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     _fade.addStatusListener((status) {
       if (status == AnimationStatus.completed) _finish();
     });
-    _runBootstrap();
-    _holdTimer = Timer(Duration(milliseconds: _holdMs), _maybeFade);
-    _enter.forward();
+    // Start the timeline only once the first frame is actually
+    // presented. Starting in initState let engine warm-up /
+    // shader compile / destination build eat the whole
+    // four-arches opening on device (Umar v12 video,
+    // 2026-12-18: arches never seen, splash opened on the
+    // light line). Bootstrap likewise waits for frame 1 so it
+    // cannot jank the arches' rise.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _completed) return;
+      _runBootstrap();
+      if (_reduceMotion) {
+        _enter.value = 1;
+        _maybeFade();
+        return;
+      }
+      _holdTimer = Timer(Duration(milliseconds: _holdMs), _maybeFade);
+      _enter.forward();
+    });
   }
 
   @override
@@ -350,7 +365,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                     FractionalTranslation(
                       translation: Offset(
                         0,
-                        1.15 * (1 - _seg(1200 + k * 30, 1650 + k * 30)),
+                        1.0 * (1 - _seg(1200 + k * 20, 1580 + k * 20)),
                       ),
                       child: Text(
                         word[k],
@@ -359,6 +374,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                           fontFamilyFallback: _serifFallback,
                           fontSize: 42,
                           height: 1.1,
+                          fontWeight: FontWeight.w400,
+                          letterSpacing: 0.4,
                           color: k >= 8 ? _mart : _fg,
                         ),
                       ),
@@ -492,9 +509,9 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                     bottomLeft: Radius.circular(6),
                                     bottomRight: Radius.circular(6),
                                   ),
-                                  gradient: LinearGradient(
-                                    begin: Alignment.bottomCenter,
-                                    end: Alignment.topCenter,
+                                  gradient: RadialGradient(
+                                    center: const Alignment(0, 0.85),
+                                    radius: 1.15,
                                     colors: [
                                       const Color(0xFFFFF1D6).withValues(
                                         alpha: _seg(
@@ -505,23 +522,24 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                       ),
                                       const Color(0xFFF2A257).withValues(
                                         alpha:
-                                            0.85 *
+                                            0.9 *
                                             _seg(
-                                              550 + i * 160,
-                                              1350 + i * 160,
+                                              350 + i * 120,
+                                              950 + i * 120,
                                               Curves.ease,
                                             ),
                                       ),
                                       const Color(0xFF7D3820).withValues(
                                         alpha:
-                                            0.7 *
+                                            0.85 *
                                             _seg(
-                                              550 + i * 160,
-                                              1350 + i * 160,
+                                              350 + i * 120,
+                                              950 + i * 120,
                                               Curves.ease,
                                             ),
                                       ),
                                     ],
+                                    stops: const [0, 0.48, 0.92],
                                   ),
                                 ),
                                 alignment: Alignment.center,
@@ -529,7 +547,10 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                   opacity: labelFade.clamp(0.0, 1.0),
                                   child: Text(
                                     cats[i].$1,
-                                    style: const TextStyle(fontSize: 28),
+                                    style: const TextStyle(
+                                      fontSize: 28,
+                                      fontFamilyFallback: ['Noto Color Emoji'],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -549,8 +570,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                     cats[i].$2,
                                     maxLines: 1,
                                     style: const TextStyle(
-                                      fontSize: 10,
-                                      letterSpacing: 2.2,
+                                      fontSize: 9,
+                                      letterSpacing: 1.44,
                                       color: _gold,
                                     ),
                                   ),
@@ -634,14 +655,15 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                   // 90%, #fff1d6, #f2a257 45%,
                                   // #7d3820 90%)
                                   gradient: RadialGradient(
-                                    center: Alignment(0, 0.8),
-                                    radius: 0.95,
+                                    center: Alignment(0, 0.72),
+                                    radius: 1.3,
                                     colors: [
-                                      Color(0xFFFFF1D6),
-                                      Color(0xFFF2A257),
-                                      Color(0xFF7D3820),
+                                      Color(0xFFFFF6E0),
+                                      Color(0xFFF7C489),
+                                      Color(0xFFE07F45),
+                                      Color(0xFF6E3018),
                                     ],
-                                    stops: [0, 0.45, 0.9],
+                                    stops: [0, 0.32, 0.68, 1],
                                   ),
                                 ),
                               ),
@@ -684,21 +706,10 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                               alignment: Alignment.center,
                               children: [
                                 SizedBox(
-                                  width: 44,
+                                  width: 56,
                                   height: 290,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          const Color(0xFFFFBE6E)
-                                              .withValues(alpha: 0),
-                                          const Color(0xFFFFBE6E)
-                                              .withValues(alpha: 0.5),
-                                          const Color(0xFFFFBE6E)
-                                              .withValues(alpha: 0),
-                                        ],
-                                      ),
-                                    ),
+                                  child: CustomPaint(
+                                    painter: _LineGlowPainter(),
                                   ),
                                 ),
                                 Container(
@@ -762,37 +773,74 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
         child: Padding(
           padding: const EdgeInsets.only(bottom: 28),
           child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      "Something didn't load. Check your connection and try again.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: _fg),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: _retry,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: _gold,
-                        side: BorderSide(color: _gold.withValues(alpha: 0.5)),
-                        shape: const StadiumBorder(),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 26,
-                          vertical: 11,
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 12,
-                          letterSpacing: 12 * 0.24,
-                        ),
-                      ),
-                      child: const Text('Retry'),
-                    ),
-                  ],
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                "Something didn't load. Check your connection and try again.",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: _fg),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _retry,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _gold,
+                  side: BorderSide(color: _gold.withValues(alpha: 0.5)),
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 26,
+                    vertical: 11,
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    letterSpacing: 12 * 0.24,
+                  ),
                 ),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// Soft glow around the 2px light line — the web
+/// box-shadow (0 0 26px 7px rgba(255,190,110,.75)) painted
+/// with radial falloff so it never reads as a hard-edged
+/// orange pillar (Umar v12 video, 2026-12-18).
+class _LineGlowPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final paint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          const Color(0xFFFFBE6E).withValues(alpha: 0.55),
+          const Color(0xFFFFBE6E).withValues(alpha: 0.18),
+          const Color(0xFFFFBE6E).withValues(alpha: 0),
+        ],
+        stops: const [0, 0.45, 1],
+      ).createShader(rect);
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(0.16, 1);
+    canvas.translate(-size.width / 2, -size.height / 2);
+    canvas.drawRect(
+      Rect.fromLTWH(
+        size.width / 2 - size.height / 2,
+        0,
+        size.height,
+        size.height,
+      ),
+      paint,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LineGlowPainter old) => false;
 }
 
 /// Clips to a centre vertical sliver of half-width [halfWidth]

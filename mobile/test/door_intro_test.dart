@@ -335,15 +335,21 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () => gate.future, onComplete: () => completed = true),
     );
-    // The four category arches start the story…
-    await tester.pump(const Duration(milliseconds: 900));
+    // The four category arches start the story… (stepped
+    // pumps: the timeline starts on the first presented
+    // frame, so single big pumps distort elapsed time)
+    for (var i = 0; i < 18; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.text('ITEMS'), findsOneWidget);
     expect(find.text('VEHICLES'), findsOneWidget);
     expect(find.text('PROPERTIES'), findsOneWidget);
     expect(find.text('ARENAS'), findsOneWidget);
     // …then converge into the door; settled end state is the
     // wordmark/tagline with no cards dumped after it.
-    await tester.pump(const Duration(milliseconds: 1400));
+    for (var i = 0; i < 28; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.text('BORROW · RENT · BUY · SELL'), findsOneWidget);
     expect(find.text(kAppTagline), findsOneWidget);
     expect(find.text('ITEMS'), findsNothing);
