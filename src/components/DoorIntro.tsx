@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useApp } from '@/context/AppContext'
 import { APP_TAGLINE } from '@/config'
 
@@ -31,14 +31,16 @@ import { APP_TAGLINE } from '@/config'
  * door zooms gently with opacity held, then door + wordmark
  * fade together as one unit into the app. Whole sequence
  * ~3.0s signed-out (~1.76s signed-in at 0.55x). Tap/click (or Enter/Space/Escape)
- * skips straight to the fade. Slow loads hold the settled
- * splash (8s note); a hydration failure swaps in a retry.
+ * skips straight to the fade. HARD CAP (Umar, 2026-12-18,
+ * "It's stuck"): the fade fires at the hold deadline
+ * REGARDLESS of auth/data hydration — a slow load never
+ * holds the settled splash; door + wordmark fade together
+ * into whatever is beneath (skeleton / error screen).
  * prefers-reduced-motion: static end state, plain cross-fade.
  * Session flag `nm-door-seen`; `?nointro` bypasses.
  */
 
 const SEEN_KEY = 'nm-door-seen'
-const SLOW_MS = 8000
 export const DOOR_EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 
 export type DoorStage = 'enter' | 'exit' | 'gone'
@@ -66,11 +68,13 @@ export function stageOnReady(): DoorStage {
   return 'exit'
 }
 
-/** Stage a skip lands on (null = record the skip, wait for readiness). */
-export function stageOnSkip(stage: DoorStage, ready: boolean): DoorStage | null {
-  if (stage === 'enter') return ready ? 'exit' : null
-  return null
+/** Stage a skip lands on: fade immediately, ready or not. */
+export function stageOnSkip(stage: DoorStage): DoorStage | null {
+  return stage === 'enter' ? 'exit' : null
 }
+
+/** Hard cap: total splash never exceeds this, load or no load. */
+export const DOOR_HARD_CAP_MS = 3200
 
 /** Session / URL gate: pure core of the replay prevention. */
 export function introShouldSkip(opts: { search: string; seen: string | null }): boolean {
@@ -132,13 +136,13 @@ export function DoorIntro({ children }: { children: ReactNode }) {
   const [disabled] = useState(introDisabled)
   const [reduced] = useState(prefersReducedMotion)
   const [stage, setStage] = useState<DoorStage>('enter')
-  const [slow, setSlow] = useState(false)
   const [gateFast, setGateFast] = useState(false)
   const [gateFull, setGateFull] = useState(false)
-  const skipRef = useRef(false)
   // Timing captured when the fade starts, so a session flag flipping
   // mid-run cannot change the running duration.
   const [runTiming, setRunTiming] = useState<DoorTiming>(timing)
+  // CSS choreography speed frozen at mount (see below).
+  const [speed] = useState(() => (signedIn ? 0.55 : 1))
 
   // Hold gates: the splash may not fade before these elapse (the
   // signed-in hold is the short one; which applies is chosen at ready).
@@ -152,24 +156,26 @@ export function DoorIntro({ children }: { children: ReactNode }) {
     }
   }, [disabled])
 
-  // Slow-load note: appears only while genuinely still loading.
+  // HARD CAP: fade at the hold deadline no matter what —
+  // auth/data still loading, errored, anything. The skeleton
+  // (or error screen) beneath takes over. Readiness can only
+  // make it earlier (signed-in short gate), never later.
   useEffect(() => {
-    if (disabled || phase !== 'loading') {
-      setSlow(false)
+    if (disabled || stage !== 'enter') return
+    if (reduced && gateFast) {
+      setStage(stageOnReady())
       return
     }
-    const t = window.setTimeout(() => setSlow(true), SLOW_MS)
-    return () => window.clearTimeout(t)
-  }, [disabled, phase])
-
-  // Readiness + hold drive the fade — no extra artificial delay.
-  // A recorded skip or reduced motion fades as soon as ready.
-  useEffect(() => {
-    if (disabled || stage !== 'enter' || phase !== 'ready') return
-    if (!reduced && !skipRef.current && (signedIn ? !gateFast : !gateFull)) return
-    setRunTiming(timing)
-    setStage(stageOnReady())
-  }, [disabled, stage, phase, reduced, signedIn, gateFast, gateFull, timing])
+    if (phase === 'ready' && signedIn && gateFast) {
+      setRunTiming(DOOR_TIMING_SIGNED_IN)
+      setStage(stageOnReady())
+      return
+    }
+    if (gateFull) {
+      setRunTiming(DOOR_TIMING_SIGNED_OUT)
+      setStage(stageOnReady())
+    }
+  }, [disabled, stage, phase, reduced, signedIn, gateFast, gateFull])
 
   useEffect(() => {
     if (stage !== 'exit') return
@@ -184,16 +190,10 @@ export function DoorIntro({ children }: { children: ReactNode }) {
 
   const exiting = stage === 'exit'
   const failed = phase === 'error'
-  // Compressed variant shortens the CSS choreography via one variable.
-  const speed = signedIn ? 0.55 : 1
 
   const skip = () => {
-    skipRef.current = true
-    const next = stageOnSkip(stage, phase === 'ready')
-    if (next) {
-      setRunTiming(timing)
-      setStage(next)
-    }
+    const next = stageOnSkip(stage)
+    if (next) setStage(next)
   }
 
   return (
@@ -299,14 +299,7 @@ export function DoorIntro({ children }: { children: ReactNode }) {
                 Try again
               </button>
             </div>
-          ) : (
-            slow &&
-            phase === 'loading' && (
-              <p className="nm-cine-note mt-8 text-sm">
-                This is taking longer than usual…
-              </p>
-            )
-          )}
+          ) : null}
         </div>
         <p className="nm-cine-skip" aria-hidden>
           Tap to skip

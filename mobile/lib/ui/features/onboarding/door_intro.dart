@@ -32,9 +32,13 @@ import '../../../core/config.dart';
 /// Exit fade: 350 ms signed out, 300 ms signed in (~3.0 s /
 /// ~1.76 s totals). The real destination is mounted beneath
 /// from frame 0, unscaled and input-blocked, and revealed by
-/// the whole-splash fade. Tap skips straight to the fade. Slow
-/// loads hold the settled end state (8 s note); a bootstrap
-/// failure jumps to the end state and offers a retry. Reduced
+/// the whole-splash fade. Tap skips straight to the fade.
+/// HARD CAP (Umar, 2026-12-18, "It's stuck"): the fade fires
+/// at the hold deadline REGARDLESS of bootstrap/auth/data —
+/// a slow load never holds the settled splash; door +
+/// wordmark fade together into the destination beneath. A
+/// bootstrap failure shows retry until the cap, then fades.
+/// Reduced
 /// motion: static end state, plain cross-fade. Cold start
 /// only: this lives at the root gate and is removed the moment
 /// it completes.
@@ -108,16 +112,13 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     duration: const Duration(milliseconds: 350),
   );
 
-  bool _ready = false;
   bool _failed = false;
-  bool _slow = false;
   bool _fading = false;
   bool _skipped = false;
   bool _completed = false;
   bool _reduceMotion = false;
   bool? _lastReduceMotion;
   Timer? _holdTimer;
-  Timer? _slowTimer;
 
   /// Position on the authored 2650 ms timeline, whatever the
   /// wall-clock compression. Reduced motion parks the
@@ -165,45 +166,32 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   @override
   void dispose() {
     _holdTimer?.cancel();
-    _slowTimer?.cancel();
     _enter.dispose();
     _fade.dispose();
     super.dispose();
   }
 
   void _runBootstrap() {
-    _slowTimer?.cancel();
-    _slowTimer = Timer(const Duration(seconds: 8), () {
-      if (mounted && !_ready && !_failed) setState(() => _slow = true);
-    });
     Future<void>.sync(widget.bootstrap)
         .then((_) {
-          if (!mounted) return;
-          setState(() {
-            _ready = true;
-            _slow = false;
-          });
-          _maybeFade();
+          // Readiness no longer gates the fade (hard cap);
+          // nothing to do — the cap timer owns the exit.
         })
         .catchError((Object _) {
-          if (!mounted) return;
-          setState(() {
-            _failed = true;
-            _slow = false;
-          });
+          if (!mounted || _completed || _fading) return;
+          setState(() => _failed = true);
           // Show the settled composition behind the retry, not a
-          // half-open portal frozen mid-choreography.
+          // half-open portal frozen mid-choreography. The cap
+          // timer still fades on schedule if retry isn't tapped.
           _enter.value = 1;
         });
   }
 
-  /// The splash fades when the bootstrap has landed AND the hold
-  /// has elapsed — whichever finishes last. A skip or reduced
-  /// motion bypasses the hold and fades as soon as ready. A slow
-  /// bootstrap holds the settled splash, then fades on landing.
+  /// HARD CAP: the splash fades when the hold deadline passes
+  /// — bootstrap ready, still loading, or failed, it never
+  /// waits. A skip or reduced motion fades immediately.
   void _maybeFade() {
-    if (!mounted || _completed || _fading || _failed) return;
-    if (!_ready) return;
+    if (!mounted || _completed || _fading) return;
     if (!_reduceMotion && !_skipped && (_holdTimer?.isActive ?? false)) {
       return;
     }
@@ -220,11 +208,9 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   }
 
   /// Tap anywhere: skip straight to the fade from the current
-  /// frame. If the bootstrap is still running, the choreography
-  /// settles to its end state and the fade fires the moment the
-  /// bootstrap lands.
+  /// frame, bootstrap running or not.
   void _skip() {
-    if (_fading || _completed || _failed) return;
+    if (_fading || _completed) return;
     setState(() => _skipped = true);
     _holdTimer?.cancel();
     _holdTimer = null;
@@ -232,15 +218,11 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   }
 
   void _retry() {
-    setState(() {
-      _failed = false;
-      _ready = false;
-      _slow = false;
-    });
-    // The composition is already at its end state; don't make
-    // the user sit out the rest of the hold after a retry.
+    setState(() => _failed = false);
+    // Fresh hard cap from the retry tap: success fades at the
+    // cap, a second failure fades at the cap too — never stuck.
     _holdTimer?.cancel();
-    _holdTimer = null;
+    _holdTimer = Timer(Duration(milliseconds: _holdMs), _maybeFade);
     _runBootstrap();
   }
 
@@ -305,7 +287,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                               ),
                             ),
                           ),
-                          if (_failed || _slow) _statusOverlay(context),
+                          if (_failed) _statusOverlay(context),
                         ],
                       ),
                     ),
@@ -768,7 +750,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     );
   }
 
-  /// Slow-load note / bootstrap failure, light on the dark
+  /// Bootstrap failure, light on the dark
   /// stage, overlaid at the bottom so the composition never
   /// shifts. The retry button keeps his pill outline style.
   Widget _statusOverlay(BuildContext context) {
@@ -779,8 +761,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 28),
-          child: _failed
-              ? Column(
+          child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Text(
@@ -807,11 +788,6 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                       child: const Text('Retry'),
                     ),
                   ],
-                )
-              : const Text(
-                  'This is taking longer than usual…',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: _ledeColor),
                 ),
         ),
       ),

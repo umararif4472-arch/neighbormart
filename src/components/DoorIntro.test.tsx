@@ -24,6 +24,7 @@ import {
   stageOnSkip,
   DOOR_TIMING_SIGNED_IN,
   DOOR_TIMING_SIGNED_OUT,
+  DOOR_HARD_CAP_MS,
 } from './DoorIntro'
 
 describe('DoorIntro SSR — real page beneath a simple splash', () => {
@@ -83,12 +84,10 @@ describe('stage transitions', () => {
   it('ready goes straight to the whole-splash fade', () => {
     expect(stageOnReady()).toBe('exit')
   })
-  it('skip fades immediately when ready', () => {
-    expect(stageOnSkip('enter', true)).toBe('exit')
-  })
-  it('skip while still loading waits for readiness', () => {
-    expect(stageOnSkip('enter', false)).toBeNull()
-    expect(stageOnSkip('exit', true)).toBeNull()
+  it('skip fades immediately, ready or still loading (hard cap)', () => {
+    expect(stageOnSkip('enter')).toBe('exit')
+    expect(stageOnSkip('exit')).toBeNull()
+    expect(stageOnSkip('gone')).toBeNull()
   })
 })
 
@@ -99,6 +98,10 @@ describe('timings', () => {
   it('signed-in is compressed to 0.55x', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
     expect(total).toBe(1758)
+  })
+  it('both variants finish inside the 3.2s hard cap', () => {
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBeLessThanOrEqual(DOOR_HARD_CAP_MS)
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_IN)).toBeLessThanOrEqual(DOOR_HARD_CAP_MS)
   })
   it('doorTiming picks the variant by session', () => {
     expect(doorTiming(true)).toBe(DOOR_TIMING_SIGNED_IN)

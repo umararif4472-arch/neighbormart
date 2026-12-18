@@ -17,8 +17,9 @@ import 'package:neighbor_mart/ui/features/onboarding/door_intro.dart';
 /// from frame 0, the splash fades out once ready, tap-to-skip
 /// and the signed-in short path work, the final frame is
 /// pixel-identical to the standalone destination (shared
-/// goldens), reduced motion degrades to a static fade, slow
-/// loads warn, and failures offer a retry.
+/// goldens), reduced motion degrades to a static fade, the
+/// hard cap fades even if bootstrap never lands, and
+/// failures offer a retry.
 ///
 /// Golden tests need the app's real fonts; CI passes SKIP_GOLDENS
 /// (its SDK cache carries no font files), so the goldens are
@@ -202,7 +203,7 @@ void main() {
     expect(elapsed, lessThan(1200));
   });
 
-  testWidgets('skip while still loading finishes as soon as ready', (
+  testWidgets('skip while still loading fades immediately (hard cap)', (
     tester,
   ) async {
     final gate = Completer<void>();
@@ -212,9 +213,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 250));
     await tester.tapAt(const Offset(400, 300));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(completed, isFalse); // still waiting on the bootstrap
-    gate.complete();
+    // Bootstrap never lands — skip must not wait for it.
     await pumpUntil(tester, () => completed, maxMs: 1200);
     expect(completed, isTrue);
   });
@@ -289,19 +288,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('slow load shows the friendly note after 8 s', (tester) async {
+  testWidgets('hard cap: fades by 3.2 s even if bootstrap never lands', (
+    tester,
+  ) async {
     final gate = Completer<void>();
     var completed = false;
     await tester.pumpWidget(
       harness(bootstrap: () => gate.future, onComplete: () => completed = true),
     );
-    await tester.pump(const Duration(seconds: 7));
-    expect(find.text('This is taking longer than usual…'), findsNothing);
-    await tester.pump(const Duration(seconds: 2));
-    expect(find.text('This is taking longer than usual…'), findsOneWidget);
-    gate.complete();
-    await pumpUntil(tester, () => completed);
+    final elapsed = await pumpUntil(tester, () => completed, maxMs: 4000);
     expect(completed, isTrue);
+    expect(elapsed, lessThanOrEqualTo(3200));
+    expect(find.text('DESTINATION'), findsOneWidget);
   });
 
   testWidgets('bootstrap failure offers a retry that re-runs it', (
@@ -345,7 +343,7 @@ void main() {
     expect(find.text('ARENAS'), findsOneWidget);
     // …then converge into the door; settled end state is the
     // wordmark/tagline with no cards dumped after it.
-    await tester.pump(const Duration(milliseconds: 2300));
+    await tester.pump(const Duration(milliseconds: 1400));
     expect(find.text('BORROW · RENT · BUY · SELL'), findsOneWidget);
     expect(find.text(kAppTagline), findsOneWidget);
     expect(find.text('ITEMS'), findsNothing);
