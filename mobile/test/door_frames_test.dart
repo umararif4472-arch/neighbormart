@@ -33,7 +33,15 @@ void main() {
       '$noto/NotoSerif-Regular.ttf',
       '$noto/NotoSerif-Italic.ttf',
     ]);
-    await load('Roboto', ['$noto/NotoSans-Regular.ttf']);
+    await load('Roboto', [
+      '$noto/NotoSans-Regular.ttf',
+      '$noto/NotoSans-SemiBold.ttf',
+      '$noto/NotoSans-Bold.ttf',
+    ]);
+    await load('Poppins', [
+      'assets/fonts/Poppins-SemiBold.ttf',
+      'assets/fonts/Poppins-Bold.ttf',
+    ]);
     await load('Noto Color Emoji', ['$noto/NotoColorEmoji.ttf']);
   });
 

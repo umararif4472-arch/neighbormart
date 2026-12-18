@@ -10,7 +10,7 @@ import '../../../core/config.dart';
 /// `NeighborMart_Cinematic_Intro.html`, his design — not a
 /// redesign). A thin line of light grows on the dark stage,
 /// splits open into an arched portal full of warm glow and
-/// drifting dust, the camera zooms through it, then the serif
+/// the camera zooms through it, then the serif
 /// wordmark rises letter by letter, a gold rule draws out, and
 /// the tag and lede fade in.
 ///
@@ -446,6 +446,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
           'BORROW · RENT · BUY · SELL',
           maxLines: 1,
           style: TextStyle(
+            fontFamily: 'Poppins',
+            fontWeight: FontWeight.w600,
             fontSize: 11,
             letterSpacing: 11 * 0.34,
             color: _gold,
@@ -543,16 +545,21 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                     bottomLeft: Radius.circular(6),
                                     bottomRight: Radius.circular(6),
                                   ),
-                                  gradient: RadialGradient(
-                                    center: const Alignment(0, 0.85),
-                                    radius: 1.15,
+                                  // Even vertical glow — no radial
+                                  // hotspot/dot under the icon
+                                  // (Umar v14 flaw, 2026-12-18).
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
                                     colors: [
-                                      const Color(0xFFFFF1D6).withValues(
-                                        alpha: _seg(
-                                          350 + i * 120,
-                                          950 + i * 120,
-                                          Curves.ease,
-                                        ),
+                                      const Color(0xFF7D3820).withValues(
+                                        alpha:
+                                            0.85 *
+                                            _seg(
+                                              350 + i * 120,
+                                              950 + i * 120,
+                                              Curves.ease,
+                                            ),
                                       ),
                                       const Color(0xFFF2A257).withValues(
                                         alpha:
@@ -563,27 +570,35 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                               Curves.ease,
                                             ),
                                       ),
-                                      const Color(0xFF7D3820).withValues(
-                                        alpha:
-                                            0.85 *
-                                            _seg(
-                                              350 + i * 120,
-                                              950 + i * 120,
-                                              Curves.ease,
-                                            ),
+                                      const Color(0xFFFFE3B0).withValues(
+                                        alpha: _seg(
+                                          350 + i * 120,
+                                          950 + i * 120,
+                                          Curves.ease,
+                                        ),
                                       ),
                                     ],
-                                    stops: const [0, 0.48, 0.92],
+                                    stops: const [0, 0.55, 1],
                                   ),
                                 ),
                                 alignment: Alignment.center,
                                 child: Opacity(
                                   opacity: labelFade.clamp(0.0, 1.0),
-                                  child: Text(
-                                    cats[i].$1,
-                                    style: const TextStyle(
-                                      fontSize: 28,
-                                      fontFamilyFallback: ['Noto Color Emoji'],
+                                  child: SizedBox(
+                                    width: 40,
+                                    height: 40,
+                                    child: Center(
+                                      child: Text(
+                                        cats[i].$1,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 26,
+                                          height: 1,
+                                          fontFamilyFallback: [
+                                            'Noto Color Emoji',
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -598,15 +613,20 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                             ) *
                                             labelFade)
                                         .clamp(0.0, 1.0),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    cats[i].$2,
-                                    maxLines: 1,
-                                    style: const TextStyle(
-                                      fontSize: 9,
-                                      letterSpacing: 1.44,
-                                      color: _gold,
+                                child: SizedBox(
+                                  height: 14,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      cats[i].$2,
+                                      maxLines: 1,
+                                      style: const TextStyle(
+                                        fontFamily: 'Poppins',
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                        letterSpacing: 1.2,
+                                        color: _gold,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -628,8 +648,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// `.portal`: 200x290 centred arch. The line of light grows
   /// (1.35–1.75 s, as the category arches converge and the
   /// wordmark rises), the arch clip opens from a centre sliver
-  /// (1.55–2.15 s) over the warm radial glow with 16 dust
-  /// motes drifting up, the gold outline fades in
+  /// (1.55–2.15 s) over the warm radial glow,
+  /// the gold outline fades in
   /// (1.85–2.25 s), then the door zooms gently scale 1→1.35
   /// (2.1–2.65 s) with opacity HELD — it never fades away
   /// alone; door + wordmark under it fade together as one
@@ -688,7 +708,6 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                               // shadow — not a flat orange fill
                               // (v13 flaw).
                               CustomPaint(painter: _PortalInteriorPainter()),
-                              for (final mote in _motes) _dustMote(mote),
                             ],
                           ),
                         ),
@@ -746,35 +765,6 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                   ],
                 ),
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// One `.d` dust mote: 3px #fff3d6 dot drifting up 240px
-  /// over 2.6 s, opacity peaking at 20%, looping with its own
-  /// delay and sideways drift (deterministic stand-ins for the
-  /// HTML's Math.random values).
-  Widget _dustMote(_Mote mote) {
-    final local = _tMs - mote.delayMs;
-    if (local < 0) return const SizedBox.shrink();
-    final phase = (local % 2600) / 2600;
-    final opacity = phase < 0.2 ? 0.9 * (phase / 0.2) : 0.9 * (1 - phase) / 0.8;
-    return Positioned(
-      left: mote.leftFraction * 232,
-      bottom: -6,
-      child: Opacity(
-        opacity: opacity.clamp(0.0, 1.0),
-        child: Transform.translate(
-          offset: Offset(mote.driftX * phase, -240 * phase),
-          child: Container(
-            width: 3,
-            height: 3,
-            decoration: const BoxDecoration(
-              color: Color(0xFFFFF3D6),
-              shape: BoxShape.circle,
             ),
           ),
         ),
@@ -1037,25 +1027,3 @@ class _CentreSliverClipper extends CustomClipper<Rect> {
   @override
   bool shouldReclip(_CentreSliverClipper old) => old.halfWidth != halfWidth;
 }
-
-class _Mote {
-  final double leftFraction;
-  final double delayMs;
-  final double driftX;
-
-  const _Mote(this.leftFraction, this.delayMs, this.driftX);
-}
-
-/// The 16 dust motes: left 8–92%, delay 0–2.4 s, drift ±25px,
-/// seeded once so every launch matches the same sky.
-final _motes = () {
-  final random = math.Random(42);
-  return List.generate(
-    16,
-    (_) => _Mote(
-      0.08 + random.nextDouble() * 0.84,
-      random.nextDouble() * 2400,
-      random.nextDouble() * 50 - 25,
-    ),
-  );
-}();
