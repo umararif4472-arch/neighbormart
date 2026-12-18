@@ -276,9 +276,11 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          _content(context),
                           _arches(),
                           _portal(),
+                          // Above the portal: wordmark rises WHILE
+                          // the door zooms, not behind its glow.
+                          _content(context),
                           if (_failed || _slow) _statusOverlay(context),
                         ],
                       ),
@@ -589,8 +591,9 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     if (_tMs < 1450 || _tMs >= 2950) return const SizedBox.shrink();
     final zoomRaw = ((_tMs - 2250) / 700).clamp(0.0, 1.0);
     final zoom = _zoomEase.transform(zoomRaw);
-    // zoom keyframes: opacity holds to 75%, then fades to 0.
-    final portalOpacity = zoomRaw <= 0.75 ? 1.0 : 1 - (zoomRaw - 0.75) / 0.25;
+    // zoom keyframes: opacity holds to 45%, then fades to 0
+    // so the rising wordmark shows through the light.
+    final portalOpacity = zoomRaw <= 0.45 ? 1.0 : 1 - (zoomRaw - 0.45) / 0.55;
     final open = _seg(1650, 2250);
     // clip-path inset(0 49.6% 0 49.6%) -> inset(0 0 0 0)
     final halfWidth = 0.004 + 0.496 * open;
