@@ -23,7 +23,10 @@ import { APP_TAGLINE } from '@/config'
  * and a subtle tap-to-skip hint is added. Visuals, text and
  * timing are his.
  *
- * Signed-out total ~4.85s; signed-in compressed to 0.55x. Tap/click (or Enter/Space/Escape)
+ * Umar, 2026-12-18: the wordmark reveal at the END made it
+ * too long — letters now rise WHILE the portal zooms, so the
+ * whole sequence overlaps into ~3.5s signed-out (~2.0s
+ * signed-in at 0.55x). Tap/click (or Enter/Space/Escape)
  * skips straight to the fade. Slow loads hold the settled
  * splash (8s note); a hydration failure swaps in a retry.
  * prefers-reduced-motion: static end state, plain cross-fade.
@@ -43,8 +46,8 @@ export interface DoorTiming {
   exitMs: number
 }
 
-export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 4500, exitMs: 350 }
-export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 2475, exitMs: 300 }
+export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 3150, exitMs: 350 }
+export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 1733, exitMs: 300 }
 
 export function doorTiming(signedIn: boolean): DoorTiming {
   return signedIn ? DOOR_TIMING_SIGNED_IN : DOOR_TIMING_SIGNED_OUT

@@ -163,11 +163,11 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () async {}, onComplete: () => completed = true),
     );
-    // Signed-out hold is 4500 ms, then a 350 ms fade:
-    // not done at 4.5 s…
-    await tester.pump(const Duration(milliseconds: 4500));
+    // Signed-out hold is 3150 ms, then a 350 ms fade:
+    // not done at 3.15 s…
+    await tester.pump(const Duration(milliseconds: 3150));
     expect(completed, isFalse);
-    // …but hold + fade (4.85 s total) lands right after.
+    // …but hold + fade (3.5 s total) lands right after.
     final rest = await pumpUntil(tester, () => completed, maxMs: 3000);
     expect(completed, isTrue);
     expect(rest, lessThan(900));
@@ -184,9 +184,9 @@ void main() {
     );
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 9000);
     expect(completed, isTrue);
-    // Hold 4500 + fade 350 = 4.85 s cinematic sequence.
-    expect(elapsed, greaterThanOrEqualTo(4750));
-    expect(elapsed, lessThanOrEqualTo(5250));
+    // Hold 3150 + fade 350 = 3.5 s (wordmark overlaps zoom).
+    expect(elapsed, greaterThanOrEqualTo(3400));
+    expect(elapsed, lessThanOrEqualTo(3900));
   });
 
   testWidgets('tap skips the choreography', (tester) async {
@@ -227,12 +227,12 @@ void main() {
         onComplete: () => completed = true,
       ),
     );
-    // Compressed 0.55x path: hold 2475 + fade 300 ≈ 2.78 s —
+    // Compressed 0.55x path: hold 1733 + fade 300 ≈ 2.03 s —
     // well inside the signed-out bounds above.
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 6000);
     expect(completed, isTrue);
-    expect(elapsed, greaterThanOrEqualTo(2700));
-    expect(elapsed, lessThanOrEqualTo(3150));
+    expect(elapsed, greaterThanOrEqualTo(1950));
+    expect(elapsed, lessThanOrEqualTo(2400));
   });
 
   testWidgets('destination input is blocked during the intro', (tester) async {
@@ -337,14 +337,14 @@ void main() {
       harness(bootstrap: () => gate.future, onComplete: () => completed = true),
     );
     // The four category arches start the story…
-    await tester.pump(const Duration(milliseconds: 1400));
+    await tester.pump(const Duration(milliseconds: 900));
     expect(find.text('ITEMS'), findsOneWidget);
     expect(find.text('VEHICLES'), findsOneWidget);
     expect(find.text('PROPERTIES'), findsOneWidget);
     expect(find.text('ARENAS'), findsOneWidget);
     // …then converge into the door; settled end state is the
     // wordmark/tagline with no cards dumped after it.
-    await tester.pump(const Duration(milliseconds: 3100));
+    await tester.pump(const Duration(milliseconds: 2300));
     expect(find.text('BORROW · RENT · BUY · SELL'), findsOneWidget);
     expect(find.text(kAppTagline), findsOneWidget);
     expect(find.text('ITEMS'), findsNothing);
