@@ -282,21 +282,26 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                           // (Umar, 2026-12-18). The whole stage
                           // is one Opacity unit, so door +
                           // wordmark fade together into the app.
-                          Center(
+                          Align(
+                            alignment: const Alignment(0, 0.16),
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   SizedBox(
-                                    width: 340,
-                                    height: 290,
+                                    width: 360,
+                                    height: 396,
                                     child: Stack(
                                       clipBehavior: Clip.none,
-                                      children: [_arches(), _portal()],
+                                      children: [
+                                        _floorGlow(),
+                                        _arches(),
+                                        _portal(),
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(height: 20),
+                                  const SizedBox(height: 26),
                                   _content(context),
                                 ],
                               ),
@@ -321,21 +326,49 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// beneath the portal. The parent FittedBox scales the
   /// whole door+wordmark unit down on small screens.
   Widget _content(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _wordmark(),
-            const SizedBox(height: 6),
-            _rule(),
-            const SizedBox(height: 14),
-            _tag(),
-            const SizedBox(height: 14),
-            _lede(),
-          ],
+    // Completely hidden until the reveal starts — no letter
+    // fragments/dashes peeking under the arches (v13 flaw).
+    // Layout space is reserved so nothing jumps.
+    return Opacity(
+      opacity: _tMs < 1350 ? 0 : 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _wordmark(),
+              const SizedBox(height: 6),
+              _rule(),
+              const SizedBox(height: 14),
+              _tag(),
+              const SizedBox(height: 14),
+              _lede(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Warm light spilling onto the floor under the door —
+  /// fills the lower composition and grounds the portal
+  /// (v13 flaw: empty lower half).
+  Widget _floorGlow() {
+    final t = _seg(1650, 2300, Curves.ease);
+    if (t <= 0) return const SizedBox.shrink();
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: -34,
+      child: IgnorePointer(
+        child: Opacity(
+          opacity: t,
+          child: SizedBox(
+            height: 120,
+            child: CustomPaint(painter: _FloorGlowPainter()),
+          ),
         ),
       ),
     );
@@ -348,36 +381,32 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// (Umar, 2026-12-18). "Mart" in #e08a62.
   Widget _wordmark() {
     const word = 'NeighborMart';
+    // Whole-unit fade + gentle rise under the door — no
+    // clipped letter fragments mid-reveal (v13/v14 flaw).
+    final t = _seg(1450, 1950);
     return Semantics(
       label: kAppName,
       child: ExcludeSemantics(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: ClipRect(
-            child: Padding(
-              // .word padding: 2px 0 8px — room for the "g"
-              // descender inside the mask.
-              padding: const EdgeInsets.only(top: 2, bottom: 8),
+        child: Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 16 * (1 - t)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   for (var k = 0; k < word.length; k++)
-                    FractionalTranslation(
-                      translation: Offset(
-                        0,
-                        1.0 * (1 - _seg(1200 + k * 20, 1580 + k * 20)),
-                      ),
-                      child: Text(
-                        word[k],
-                        style: TextStyle(
-                          fontFamily: _serif,
-                          fontFamilyFallback: _serifFallback,
-                          fontSize: 42,
-                          height: 1.1,
-                          fontWeight: FontWeight.w400,
-                          letterSpacing: 0.4,
-                          color: k >= 8 ? _mart : _fg,
-                        ),
+                    Text(
+                      word[k],
+                      style: TextStyle(
+                        fontFamily: _serif,
+                        fontFamilyFallback: _serifFallback,
+                        fontSize: 48,
+                        height: 1.1,
+                        fontWeight: FontWeight.w400,
+                        letterSpacing: 0.4,
+                        color: k >= 8 ? _mart : _fg,
                       ),
                     ),
                 ],
@@ -393,7 +422,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// 1.75 s, as the portal opens (scaleX — transform only).
   Widget _rule() {
     return Transform.scale(
-      scaleX: _seg(1750, 2150),
+      scaleX: _seg(1950, 2300),
       child: Container(
         width: 220,
         height: 1,
@@ -410,7 +439,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// 1.9 s.
   Widget _tag() {
     return Opacity(
-      opacity: _seg(1900, 2200, Curves.ease),
+      opacity: _seg(2100, 2350, Curves.ease),
       child: const FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
@@ -429,7 +458,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// `.lede`: italic Georgia 19px #d9c3b3, rises 10px from
   /// 2.0 s.
   Widget _lede() {
-    final t = _seg(2000, 2300);
+    final t = _seg(2200, 2500);
     return Opacity(
       opacity: t,
       child: Transform.translate(
@@ -456,41 +485,46 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// fading as the main portal's line of light takes over.
   /// Transform/opacity only.
   Widget _arches() {
-    if (_tMs >= 1600) return const SizedBox.shrink();
+    if (_tMs >= 1950) return const SizedBox.shrink();
     const cats = [
       ('🧰', 'ITEMS'),
       ('🚗', 'VEHICLES'),
       ('🏠', 'PROPERTIES'),
       ('🏟️', 'ARENAS'),
     ];
-    final converge = _seg(1050, 1600);
+    final converge = _seg(1150, 1900, Curves.easeInOutCubic);
     // Labels/emoji fade out BEFORE the arches move, and the
     // arches shrink + fade as they merge — no overlapping text
     // pile-up at the centre (Umar phone video, 2026-12-18).
-    final labelFade = 1 - _seg(950, 1150, Curves.ease);
-    final convergeFade = 1 - _seg(1200, 1550, Curves.ease);
+    final labelFade = 1 - _seg(1050, 1250, Curves.ease);
+    final convergeFade = 1 - _seg(1650, 1950, Curves.ease);
     return IgnorePointer(
-      child: Center(
+      child: Align(
+        alignment: const Alignment(0, 0.35),
         child: SizedBox(
-          width: 340,
-          height: 172,
+          width: 360,
+          height: 190,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
               for (var i = 0; i < cats.length; i++)
                 Positioned(
-                  left: 170 - 38 + (i - 1.5) * 84 * (1 - converge),
+                  left:
+                      180 -
+                      38 +
+                      (i - 1.5) * 88 * (1 - 0.94 * converge * converge),
                   top: 0,
                   child: Opacity(
-                    opacity: (_seg(50 + i * 120, 600 + i * 120) * convergeFade)
+                    opacity: (_seg(50 + i * 120, 650 + i * 120) * convergeFade)
                         .clamp(0.0, 1.0),
                     child: Transform.translate(
                       offset: Offset(
                         0,
-                        38 * (1 - _seg(50 + i * 120, 600 + i * 120)),
+                        38 * (1 - _seg(50 + i * 120, 650 + i * 120)) -
+                            26 * math.sin(converge * math.pi),
                       ),
                       child: Transform.scale(
-                        scale: 1 - 0.5 * converge,
+                        scale: 1 - 0.48 * converge,
                         child: SizedBox(
                           width: 76,
                           child: Column(
@@ -605,18 +639,18 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     // line of light appears as they converge (1.35 s).
     // No end cutoff: the door stays through the exit fade so
     // it fades together with the wordmark under it.
-    if (_tMs < 1350) return const SizedBox.shrink();
-    final zoomRaw = ((_tMs - 2100) / 550).clamp(0.0, 1.0);
+    if (_tMs < 1600) return const SizedBox.shrink();
+    final zoomRaw = ((_tMs - 2300) / 350).clamp(0.0, 1.0);
     final zoom = _zoomEase.transform(zoomRaw);
     // Opacity held at 1 through the zoom: door + wordmark
     // fade together in the exit fade, never separately.
     const portalOpacity = 1.0;
-    final open = _seg(1550, 2150);
+    final open = _seg(1800, 2350);
     // clip-path inset(0 49.6% 0 49.6%) -> inset(0 0 0 0)
     final halfWidth = 0.004 + 0.496 * open;
-    final lineGrow = _seg(1350, 1750);
-    final lineOpacity = 1 - _seg(1900, 2150, Curves.ease);
-    final outlineOpacity = _seg(1850, 2250, Curves.ease);
+    final lineGrow = _seg(1650, 2000);
+    final lineOpacity = 1 - _seg(1880, 2040, Curves.ease);
+    final outlineOpacity = _seg(2050, 2400, Curves.ease);
 
     return IgnorePointer(
       child: Center(
@@ -626,11 +660,11 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
             // Grow upward from the door's base so the zoom
             // never covers the wordmark written under it.
             alignment: Alignment.bottomCenter,
-            scale: 1 + 0.35 * zoom,
+            scale: 1 + 0.22 * zoom,
             child: RepaintBoundary(
               child: SizedBox(
-                width: 200,
-                height: 290,
+                width: 232,
+                height: 380,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -641,32 +675,19 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                         clipper: _CentreSliverClipper(halfWidth),
                         child: ClipRRect(
                           borderRadius: const BorderRadius.only(
-                            topLeft: Radius.circular(100),
-                            topRight: Radius.circular(100),
+                            topLeft: Radius.circular(112),
+                            topRight: Radius.circular(112),
                             bottomLeft: Radius.circular(4),
                             bottomRight: Radius.circular(4),
                           ),
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              const DecoratedBox(
-                                decoration: BoxDecoration(
-                                  // radial-gradient(ellipse at 50%
-                                  // 90%, #fff1d6, #f2a257 45%,
-                                  // #7d3820 90%)
-                                  gradient: RadialGradient(
-                                    center: Alignment(0, 0.72),
-                                    radius: 1.3,
-                                    colors: [
-                                      Color(0xFFFFF6E0),
-                                      Color(0xFFF7C489),
-                                      Color(0xFFE07F45),
-                                      Color(0xFF6E3018),
-                                    ],
-                                    stops: [0, 0.32, 0.68, 1],
-                                  ),
-                                ),
-                              ),
+                              // Layered interior: cream core,
+                              // amber mid, dark rim, inner arch
+                              // shadow — not a flat orange fill
+                              // (v13 flaw).
+                              CustomPaint(painter: _PortalInteriorPainter()),
                               for (final mote in _motes) _dustMote(mote),
                             ],
                           ),
@@ -685,8 +706,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                           decoration: BoxDecoration(
                             border: Border.all(color: _gold),
                             borderRadius: const BorderRadius.only(
-                              topLeft: Radius.circular(107),
-                              topRight: Radius.circular(107),
+                              topLeft: Radius.circular(119),
+                              topRight: Radius.circular(119),
                               bottomLeft: Radius.circular(8),
                               bottomRight: Radius.circular(8),
                             ),
@@ -707,14 +728,14 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                               children: [
                                 SizedBox(
                                   width: 56,
-                                  height: 290,
+                                  height: 380,
                                   child: CustomPaint(
                                     painter: _LineGlowPainter(),
                                   ),
                                 ),
                                 Container(
                                   width: 2,
-                                  height: 290,
+                                  height: 380,
                                   color: const Color(0xFFFFE9C4),
                                 ),
                               ],
@@ -742,7 +763,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     final phase = (local % 2600) / 2600;
     final opacity = phase < 0.2 ? 0.9 * (phase / 0.2) : 0.9 * (1 - phase) / 0.8;
     return Positioned(
-      left: mote.leftFraction * 200,
+      left: mote.leftFraction * 232,
       bottom: -6,
       child: Opacity(
         opacity: opacity.clamp(0.0, 1.0),
@@ -804,6 +825,161 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
       ),
     );
   }
+}
+
+/// Rich portal interior painted in layers: deep rim,
+/// amber mid-tones, bright cream core low in the doorway,
+/// soft vertical light rays and an inner arch shadow so
+/// the open door reads as depth, not a flat orange shape.
+class _PortalInteriorPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    // Base: dark rim -> amber -> warm mid.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(0, 0.55),
+          radius: 1.25,
+          colors: [
+            Color(0xFFF2A257),
+            Color(0xFFC96A34),
+            Color(0xFF7D3820),
+            Color(0xFF3A1C0E),
+          ],
+          stops: [0, 0.45, 0.78, 1],
+        ).createShader(rect),
+    );
+    // Cream core, low and centred — the light source.
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          center: const Alignment(0, 0.82),
+          radius: 0.85,
+          colors: [
+            const Color(0xFFFFF8E6),
+            const Color(0xFFFFE3B0).withValues(alpha: 0.85),
+            const Color(0xFFF7C489).withValues(alpha: 0),
+          ],
+          stops: const [0, 0.38, 1],
+        ).createShader(rect),
+    );
+    // Soft vertical rays fanning from the core.
+    final rayPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.bottomCenter,
+        end: Alignment.topCenter,
+        colors: [
+          const Color(0xFFFFE9C4).withValues(alpha: 0.10),
+          const Color(0xFFFFE9C4).withValues(alpha: 0),
+        ],
+      ).createShader(rect);
+    for (final fx in [0.30, 0.44, 0.56, 0.70]) {
+      final x = size.width * fx;
+      final path = Path()
+        ..moveTo(size.width / 2, size.height)
+        ..lineTo(x - 13, 0)
+        ..lineTo(x + 13, 0)
+        ..close();
+      canvas.drawPath(path, rayPaint);
+    }
+    // Inner arch shadow: dark strokes just inside the rim.
+    for (final (inset, alpha, width) in [
+      (2.0, 0.20, 5.0),
+      (7.0, 0.14, 7.0),
+      (13.0, 0.09, 9.0),
+      (21.0, 0.05, 12.0),
+      (31.0, 0.025, 16.0),
+    ]) {
+      final r = Rect.fromLTWH(
+        inset,
+        inset,
+        size.width - inset * 2,
+        size.height - inset,
+      );
+      final path = Path()
+        ..moveTo(r.left, r.bottom)
+        ..lineTo(r.left, r.top + r.width / 2)
+        ..arcTo(
+          Rect.fromLTWH(r.left, r.top, r.width, r.width),
+          math.pi,
+          math.pi,
+          false,
+        )
+        ..lineTo(r.right, r.bottom);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = const Color(0xFF2A1208).withValues(alpha: alpha),
+      );
+    }
+    // Soft threshold glow — radial ellipse, no hard band.
+    final threshold = Rect.fromLTWH(
+      -size.width * 0.2,
+      size.height * 0.72,
+      size.width * 1.4,
+      size.height * 0.42,
+    );
+    canvas.drawOval(
+      threshold,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFFF6E0).withValues(alpha: 0.75),
+            const Color(0xFFFFE3B0).withValues(alpha: 0.25),
+            const Color(0xFFFFE3B0).withValues(alpha: 0),
+          ],
+          stops: const [0, 0.55, 1],
+        ).createShader(threshold),
+    );
+    // Gentle glow high in the arch so the top is not flat.
+    final topGlow = Rect.fromLTWH(
+      size.width * 0.08,
+      -size.height * 0.18,
+      size.width * 0.84,
+      size.height * 0.55,
+    );
+    canvas.drawOval(
+      topGlow,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFFFD9A0).withValues(alpha: 0.35),
+            const Color(0xFFFFD9A0).withValues(alpha: 0),
+          ],
+        ).createShader(topGlow),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_PortalInteriorPainter old) => false;
+}
+
+/// Elliptical warm spill on the floor beneath the door.
+class _FloorGlowPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawOval(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFF2A257).withValues(alpha: 0.50),
+            const Color(0xFFF2A257).withValues(alpha: 0.18),
+            const Color(0xFFF2A257).withValues(alpha: 0),
+          ],
+          stops: const [0, 0.55, 1],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FloorGlowPainter old) => false;
 }
 
 /// Soft glow around the 2px light line — the web
