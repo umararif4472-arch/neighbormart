@@ -6,9 +6,9 @@ import { APP_TAGLINE } from '@/config'
  * NeighborMart Cinematic Intro — Umar's own design, integrated
  * faithfully from NeighborMart_Cinematic_Intro.html (uploaded
  * 2026-12-18): dark stage, a thin line of light splits open
- * into an arched doorway of warm glow and floating dust, the
- * camera zooms through, the serif wordmark reveals letter by
- * letter with the gold rule and tagline.
+ * into an arched doorway of warm glow, the camera zooms
+ * through, and the serif wordmark is written under the door
+ * with the gold rule and tagline.
  *
  * Umar, 2026-12-18: the four category cards dumped AFTER the
  * door made no sense — instead they now START the story: four
@@ -18,19 +18,26 @@ import { APP_TAGLINE } from '@/config'
  *
  * Adaptations are integration/performance only: Replay button
  * removed (this is a splash), rule animates scaleX instead of
- * width, film grain is static without mix-blend (blend repaint
- * caused the earlier lag), dust positions are deterministic,
- * and a subtle tap-to-skip hint is added. Visuals, text and
- * timing are his.
+ * width, no film grain/dust, transform/opacity animation
+ * (portal clip-path matches the Flutter centre-sliver clip),
+ * and a subtle tap-to-skip hint is added.
  *
  * Umar, 2026-12-18, exact choreography: "NeighborMart must
  * write under door animation and when door fade and app or
  * website open than NeighborMart also fade with that" — the
- * wordmark sits UNDER the door, letters rise from ~1.2s
- * during the door animation (fully visible by ~2.0s), the
- * door zooms gently with opacity held, then door + wordmark
- * fade together as one unit into the app. Whole sequence
- * ~3.0s signed-out (~1.76s signed-in at 0.55x). Tap/click (or Enter/Space/Escape)
+ * wordmark sits UNDER the door and is written during the
+ * door animation. Splash v16 (approved on Flutter,
+ * mobile/.../door_intro.dart — same authored 3000ms timeline
+ * here): four small arched category doors with their names
+ * under them (no dots/dust) rise and glow, labels fade,
+ * doors converge visibly to centre, the light line grows,
+ * the main arched portal opens with rich layered glow, then
+ * the camera zooms COMPLETELY through (scale ~6.5, power
+ * curve) until cream light fills the whole screen, the
+ * wordmark darkening against it, and door + wordmark fade
+ * together as one unit into the app. Whole sequence ~3.3s
+ * signed-out (~1.95s signed-in at 0.55x + 300ms fade).
+ * Tap/click (or Enter/Space/Escape)
  * skips straight to the fade. HARD CAP (Umar, 2026-12-18,
  * "It's stuck"): the fade fires at the hold deadline
  * REGARDLESS of auth/data hydration — a slow load never
@@ -52,8 +59,8 @@ export interface DoorTiming {
   exitMs: number
 }
 
-export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 2650, exitMs: 350 }
-export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 1458, exitMs: 300 }
+export const DOOR_TIMING_SIGNED_OUT: DoorTiming = { holdMs: 3000, exitMs: 300 }
+export const DOOR_TIMING_SIGNED_IN: DoorTiming = { holdMs: 1650, exitMs: 300 }
 
 export function doorTiming(signedIn: boolean): DoorTiming {
   return signedIn ? DOOR_TIMING_SIGNED_IN : DOOR_TIMING_SIGNED_OUT
@@ -74,7 +81,7 @@ export function stageOnSkip(stage: DoorStage): DoorStage | null {
 }
 
 /** Hard cap: total splash never exceeds this, load or no load. */
-export const DOOR_HARD_CAP_MS = 3200
+export const DOOR_HARD_CAP_MS = 3300
 
 /** Session / URL gate: pure core of the replay prevention. */
 export function introShouldSkip(opts: { search: string; seen: string | null }): boolean {
@@ -113,19 +120,11 @@ function markSeen() {
 /** The four sections as small arched doors that open the story
  *  and converge into the main doorway (Umar, 2026-12-18). */
 const CINE_ARCHES = [
-  { emoji: '🧰', label: 'Items' },
-  { emoji: '🚗', label: 'Vehicles' },
-  { emoji: '🏠', label: 'Properties' },
-  { emoji: '🏟️', label: 'Arenas' },
+  { emoji: '🧰', label: 'ITEMS' },
+  { emoji: '🚗', label: 'VEHICLES' },
+  { emoji: '🏠', label: 'PROPERTIES' },
+  { emoji: '🏟️', label: 'ARENAS' },
 ]
-
-/** Deterministic dust motes (his JS used Math.random; fixed
- *  values keep SSR/hydration identical). */
-const CINE_DUST = Array.from({ length: 16 }, (_, i) => ({
-  left: 8 + ((i * 37) % 84),
-  delay: ((i * 53) % 240) / 100,
-  x: ((i * 29) % 50) - 25,
-}))
 
 export function DoorIntro({ children }: { children: ReactNode }) {
   const { state, retryHydration } = useApp()
@@ -162,7 +161,8 @@ export function DoorIntro({ children }: { children: ReactNode }) {
   // make it earlier (signed-in short gate), never later.
   useEffect(() => {
     if (disabled || stage !== 'enter') return
-    if (reduced && gateFast) {
+    if (reduced) {
+      setRunTiming({ holdMs: 0, exitMs: 220 })
       setStage(stageOnReady())
       return
     }
@@ -230,50 +230,36 @@ export function DoorIntro({ children }: { children: ReactNode }) {
           } as React.CSSProperties
         }
       >
-        <div className="nm-cine-arches" aria-hidden data-door-arches="true">
-          {CINE_ARCHES.map((arch, i) => (
-            <div
-              key={arch.label}
-              className="nm-cine-arch-slot"
-              style={{ '--i': i, '--dx': `${(i - 1.5) * 84}px` } as React.CSSProperties}
-            >
-              <div className="nm-cine-arch">
-                <div className="nm-cine-arch-glow" />
-                <span className="nm-cine-arch-emoji">{arch.emoji}</span>
+        <div className="nm-cine-lightfill" aria-hidden data-door-lightfill="true" />
+        <div className="nm-cine-doorbox">
+          <div className="nm-cine-floorglow" aria-hidden />
+          <div className="nm-cine-arches" aria-hidden data-door-arches="true">
+            {CINE_ARCHES.map((arch, i) => (
+              <div
+                key={arch.label}
+                className="nm-cine-arch-slot"
+                style={{ '--i': i } as React.CSSProperties}
+              >
+                <div className="nm-cine-arch">
+                  <div className="nm-cine-arch-glow" />
+                  <span className="nm-cine-arch-emoji">{arch.emoji}</span>
+                </div>
+                <span className="nm-cine-arch-label">{arch.label}</span>
               </div>
-              <span className="nm-cine-arch-label">{arch.label}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="nm-cine-portal" aria-hidden data-door-portal="true">
-          <div className="nm-cine-portal-in">
-            {CINE_DUST.map((d, i) => (
-              <i
-                key={i}
-                className="nm-cine-dust"
-                style={
-                  {
-                    left: `${d.left}%`,
-                    '--t': `${d.delay}s`,
-                    '--x': `${d.x}px`,
-                  } as React.CSSProperties
-                }
-              />
             ))}
           </div>
-          <div className="nm-cine-portal-outline" />
-          <div className="nm-cine-line" />
+
+          <div className="nm-cine-portal" aria-hidden data-door-portal="true">
+            <div className="nm-cine-portal-in" />
+            <div className="nm-cine-portal-outline" />
+            <div className="nm-cine-line" />
+          </div>
         </div>
 
         <div className="nm-cine-content">
           <div className="nm-cine-word" aria-label="NeighborMart" data-door-wordmark="true">
             {'NeighborMart'.split('').map((c, k) => (
-              <span
-                key={k}
-                className={k >= 8 ? 'nm-cine-word-accent' : undefined}
-                style={{ '--k': k } as React.CSSProperties}
-              >
+              <span key={k} className={k >= 8 ? 'nm-cine-word-accent' : undefined}>
                 {c}
               </span>
             ))}
@@ -281,26 +267,26 @@ export function DoorIntro({ children }: { children: ReactNode }) {
           <div className="nm-cine-rule" aria-hidden data-door-rule="true" />
           <div className="nm-cine-tag">Borrow · Rent · Buy · Sell</div>
           <p className="nm-cine-lede">{APP_TAGLINE}</p>
-          {failed ? (
-            <div
-              className="mt-8 flex flex-col items-center gap-3"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <p className="nm-cine-note max-w-xs text-center text-sm">
-                We couldn&apos;t open the door — the neighborhood didn&apos;t load. Check your
-                connection and try again.
-              </p>
-              <button
-                type="button"
-                onClick={retryHydration}
-                className="rounded-full px-5 py-2.5 text-sm font-semibold text-brand-cream transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2"
-                style={{ background: '#A44B2D' }}
-              >
-                Try again
-              </button>
-            </div>
-          ) : null}
         </div>
+        {failed ? (
+          <div
+            className="absolute inset-x-6 bottom-10 z-[6] flex flex-col items-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="nm-cine-note max-w-xs text-center text-sm">
+              We couldn&apos;t open the door — the neighborhood didn&apos;t load. Check your
+              connection and try again.
+            </p>
+            <button
+              type="button"
+              onClick={retryHydration}
+              className="rounded-full px-5 py-2.5 text-sm font-semibold text-brand-cream transition-transform hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2"
+              style={{ background: '#A44B2D' }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : null}
         <p className="nm-cine-skip" aria-hidden>
           Tap to skip
         </p>

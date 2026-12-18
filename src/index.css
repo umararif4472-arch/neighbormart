@@ -314,10 +314,14 @@
 }
 
 /* ------------------------------------------------------------------ */
-/* NeighborMart Cinematic Intro — Umar's own design (uploaded        */
-/* 2026-12-18), integrated faithfully. Adaptations: rule scaleX not   */
-/* width, grain static without mix-blend (blend repaint = lag),       */
-/* Replay button removed, tap-to-skip hint added.                     */
+/* NeighborMart Cinematic Intro — splash v16, same choreography as   */
+/* the approved Flutter door_intro.dart, authored on its 3000ms      */
+/* timeline (--sp compresses to 0.55x signed-in; 300ms joint fade).  */
+/* Four named category doors rise+glow, labels fade, doors converge, */
+/* light line, main portal opens, complete zoom-through (scale 6.5,  */
+/* power curve) until cream light fills the screen, wordmark under   */
+/* the door darkens against it, door+wordmark fade together.         */
+/* Transform/opacity only (portal clip-path = Flutter sliver clip).  */
 /* ------------------------------------------------------------------ */
 
 .nm-cine-stage {
@@ -325,72 +329,117 @@
   --cine-fg: #f5e9e0;
   --cine-gold: #e8c48a;
   --cine-e: cubic-bezier(0.22, 1, 0.36, 1);
+  --cine-eio: cubic-bezier(0.65, 0, 0.35, 1);
   --sp: var(--nm-door-speed, 1);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 40px 20px;
+  padding: 24px 16px;
   color: var(--cine-fg);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background: radial-gradient(ellipse at 50% 0%, #2b1a12, var(--cine-bg) 70%);
 }
-.nm-cine-stage::after {
-  content: '';
+/* Cream bloom completing the zoom-through: fills corners/edges
+   as the portal scales past them (Flutter _lightFillOverlay).
+   Light-fill fraction runs 2.415s-2.84s of the timeline. */
+.nm-cine-lightfill {
   position: absolute;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
-  opacity: 0.04;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 45%, #fff8e6, #fff6e0 55%, #ffedcb);
+  animation: nm-cine-lightfill calc(0.65s * var(--sp)) calc(2.35s * var(--sp)) linear forwards;
+  will-change: opacity;
 }
-.nm-cine-content {
-  /* UNDER the door (Umar, 2026-12-18): wordmark sits below
-     the portal, rises during the door animation, and fades
-     together with the door in the whole-splash exit fade. */
+@keyframes nm-cine-lightfill {
+  0%, 10% { opacity: 0; }
+  42.5% { opacity: 0.41; }
+  68%, 100% { opacity: 1; }
+}
+.nm-cine-doorbox {
+  position: relative;
+  z-index: 2;
+  width: min(360px, 94vw);
+  height: 396px;
+  --arch-gap: 88px;
+  flex: none;
+}
+.nm-cine-floorglow {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(50% + 52px);
-  margin: 0 auto;
+  bottom: -34px;
+  height: 120px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(242, 162, 87, 0.5), rgba(242, 162, 87, 0.18) 55%, rgba(242, 162, 87, 0) 72%);
+  animation:
+    nm-cine-fadein calc(0.65s * var(--sp)) calc(1.65s * var(--sp)) ease forwards,
+    nm-cine-off calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
+}
+.nm-cine-content {
+  /* UNDER the door (Umar, 2026-12-18): written during the door
+     animation, fades together with the door in the exit fade.
+     Space reserved from frame 0; hidden until 1.35s so no
+     fragments peek under the arches. */
+  position: relative;
   z-index: 4;
-  text-shadow: 0 2px 18px rgba(20, 13, 10, 0.55);
+  margin-top: 26px;
   max-width: 420px;
   width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
+  opacity: 0;
+  animation: nm-cine-fadein calc(0.01s * var(--sp)) calc(1.35s * var(--sp)) forwards;
 }
 .nm-cine-word {
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(34px, 10vw, 42px);
+  font-size: clamp(36px, 10vw, 48px);
+  line-height: 1.1;
+  letter-spacing: 0.4px;
   display: flex;
-  overflow: hidden;
-  padding: 2px 0 8px;
+  opacity: 0;
+  transform: translateY(16px);
+  /* Whole-unit fade+rise 1.45-1.95s under the door; darkens
+     against the filling light 2.415-2.84s. */
+  animation:
+    nm-cine-rise calc(0.5s * var(--sp)) calc(1.45s * var(--sp)) var(--cine-e) forwards,
+    nm-cine-darken-word calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
+  will-change: transform, opacity;
 }
-.nm-cine-word span {
-  display: inline-block;
-  transform: translateY(115%);
-  animation: nm-cine-up calc(0.45s * var(--sp)) calc((1.2s + var(--k) * 0.03s) * var(--sp)) var(--cine-e) forwards;
-  will-change: transform;
+.nm-cine-word .nm-cine-word-accent {
+  color: #e08a62;
+  animation: nm-cine-darken-accent calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
-.nm-cine-word .nm-cine-word-accent { color: #e08a62; }
+@keyframes nm-cine-darken-word { to { color: #3a2218; } }
+@keyframes nm-cine-darken-accent { to { color: #a44b2d; } }
 .nm-cine-rule {
   height: 1px;
   width: 220px;
-  margin: 6px 0 14px;
-  background: linear-gradient(90deg, transparent, var(--cine-gold), transparent);
+  margin: 12px 0 14px;
+  color: var(--cine-gold);
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
   transform: scaleX(0);
-  animation: nm-cine-rule calc(0.4s * var(--sp)) calc(1.75s * var(--sp)) var(--cine-e) forwards;
+  animation:
+    nm-cine-rule calc(0.35s * var(--sp)) calc(1.95s * var(--sp)) var(--cine-e) forwards,
+    nm-cine-darken-accent calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
 .nm-cine-tag {
   font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.34em;
   text-transform: uppercase;
   color: var(--cine-gold);
   opacity: 0;
   text-align: center;
-  animation: nm-cine-fadein calc(0.3s * var(--sp)) calc(1.9s * var(--sp)) forwards;
+  animation:
+    nm-cine-fadein calc(0.25s * var(--sp)) calc(2.1s * var(--sp)) ease forwards,
+    nm-cine-darken-tag calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
+@keyframes nm-cine-darken-tag { to { color: #8a5a1e; } }
 .nm-cine-lede {
   font-family: Georgia, 'Times New Roman', serif;
   font-style: italic;
@@ -400,11 +449,14 @@
   text-align: center;
   opacity: 0;
   transform: translateY(10px);
-  animation: nm-cine-rise calc(0.3s * var(--sp)) calc(2s * var(--sp)) var(--cine-e) forwards;
+  animation:
+    nm-cine-rise calc(0.3s * var(--sp)) calc(2.2s * var(--sp)) var(--cine-e) forwards,
+    nm-cine-darken-lede calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
+@keyframes nm-cine-darken-lede { to { color: #5e3a22; } }
 
-/* Four category arches open the story, then converge into the
-   main doorway (Umar, 2026-12-18). Transform/opacity only. */
+/* Four category doors open the story, names under each, then
+   converge into the main doorway. Transform/opacity only. */
 .nm-cine-arches {
   position: absolute;
   inset: 0;
@@ -414,18 +466,26 @@
 .nm-cine-arch-slot {
   position: absolute;
   left: 50%;
-  /* Arches converge into the portal, which sits above centre
-     so the wordmark can live under the door. */
-  top: calc(50% - 108px);
+  top: 139px;
   width: 76px;
-  margin: -86px 0 0 -38px;
+  margin-left: -38px;
+  --dx: calc((var(--i) - 1.5) * var(--arch-gap));
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
   transform: translateX(var(--dx));
-  animation: nm-cine-converge calc(0.55s * var(--sp)) calc(1.05s * var(--sp)) var(--cine-e) forwards;
+  /* Visible smooth converge 1.15-1.9s (easeInOutCubic, slight
+     arc + shrink), fading as they merge 1.65-1.95s. */
+  animation:
+    nm-cine-converge calc(0.75s * var(--sp)) calc(1.15s * var(--sp)) var(--cine-eio) forwards,
+    nm-cine-off calc(0.3s * var(--sp)) calc(1.65s * var(--sp)) ease forwards;
   will-change: transform, opacity;
+}
+@keyframes nm-cine-converge {
+  0% { transform: translate(var(--dx), 0) scale(1); }
+  50% { transform: translate(calc(var(--dx) * 0.765), -26px) scale(0.76); }
+  100% { transform: translate(calc(var(--dx) * 0.06), 0) scale(0.52); }
 }
 .nm-cine-arch {
   position: relative;
@@ -439,71 +499,100 @@
   justify-content: center;
   opacity: 0;
   transform: translateY(38px);
-  animation: nm-cine-rise calc(0.55s * var(--sp)) calc((0.05s + var(--i) * 0.12s) * var(--sp)) var(--cine-e) forwards;
+  animation: nm-cine-rise calc(0.6s * var(--sp)) calc((0.05s + var(--i) * 0.12s) * var(--sp)) var(--cine-e) forwards;
   will-change: transform, opacity;
 }
 .nm-cine-arch-glow {
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: radial-gradient(ellipse at 50% 92%, #fff1d6, #f2a257 48%, #7d3820 92%);
-  animation: nm-cine-fadein calc(0.6s * var(--sp)) calc((0.35s + var(--i) * 0.12s) * var(--sp)) forwards;
+  /* Even vertical glow — no radial hotspot/dot (v14 flaw). */
+  background: linear-gradient(180deg, rgba(125, 56, 32, 0.85), rgba(242, 162, 87, 0.9) 55%, #ffe3b0);
+  animation: nm-cine-fadein calc(0.6s * var(--sp)) calc((0.35s + var(--i) * 0.12s) * var(--sp)) ease forwards;
 }
 .nm-cine-arch-emoji {
   position: relative;
-  font-size: 28px;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.45));
+  font-size: 26px;
+  line-height: 1;
+  animation: nm-cine-off calc(0.2s * var(--sp)) calc(1.05s * var(--sp)) ease forwards;
 }
 .nm-cine-arch-label {
-  font-size: 9px;
-  letter-spacing: 0.16em;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
   white-space: nowrap;
-  text-transform: uppercase;
   color: var(--cine-gold);
   opacity: 0;
-  animation: nm-cine-fadein calc(0.45s * var(--sp)) calc((0.3s + var(--i) * 0.12s) * var(--sp)) forwards, nm-cine-off calc(0.2s * var(--sp)) calc(0.95s * var(--sp)) forwards;
-}
-@keyframes nm-cine-converge {
-  0% { transform: translateX(var(--dx)) scale(1); opacity: 1; }
-  55% { opacity: 1; }
-  100% { transform: translateX(0) scale(0.5); opacity: 0; }
+  /* Name under its door, fades out before the doors move. */
+  animation:
+    nm-cine-fadein calc(0.45s * var(--sp)) calc((0.3s + var(--i) * 0.12s) * var(--sp)) ease forwards,
+    nm-cine-off calc(0.2s * var(--sp)) calc(1.05s * var(--sp)) ease forwards;
 }
 .nm-cine-portal {
   position: absolute;
   z-index: 3;
   left: 50%;
-  top: calc(50% - 108px);
-  width: 200px;
-  height: 290px;
-  margin: -145px 0 0 -100px;
+  top: 50%;
+  width: 232px;
+  height: 380px;
+  margin: -190px 0 0 -116px;
   pointer-events: none;
-  animation: nm-cine-zoom calc(0.55s * var(--sp)) calc(2.1s * var(--sp)) cubic-bezier(0.7, 0, 0.84, 0) forwards;
-  /* Grow upward from the door's base so the zoom never
-     covers the wordmark written under it. */
+  opacity: 0;
+  /* Hidden while arches open; appears 1.6s, then COMPLETE
+     zoom-through 2.35-3.0s: scale 1->6.5 on the Flutter
+     power curve 1+5.5*t^2.2 (stops sampled from it), opacity
+     held — door+wordmark fade together in the exit fade. */
+  animation:
+    nm-cine-fadein calc(0.01s * var(--sp)) calc(1.6s * var(--sp)) forwards,
+    nm-cine-zoom calc(0.65s * var(--sp)) calc(2.35s * var(--sp)) linear forwards;
   transform-origin: 50% 100%;
   will-change: transform, opacity;
+}
+@keyframes nm-cine-zoom {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.26); }
+  50% { transform: scale(2.2); }
+  75% { transform: scale(3.92); }
+  90% { transform: scale(5.36); }
+  100% { transform: scale(6.5); }
 }
 .nm-cine-portal-in {
   position: absolute;
   inset: 0;
   overflow: hidden;
-  border-radius: 100px 100px 4px 4px;
+  border-radius: 112px 112px 4px 4px;
   clip-path: inset(0 49.6% 0 49.6%);
-  background: radial-gradient(ellipse at 50% 90%, #fff1d6, #f2a257 45%, #7d3820 90%);
-  /* Hidden until the arches converge — the centre sliver must
-     not show as a stray line during the opening phase. */
+  /* Rich layered interior (Flutter _PortalInteriorPainter):
+     cream core low, amber mid, dark rim, top glow, inner
+     arch shadow — not a flat orange fill. */
+  background:
+    radial-gradient(ellipse at 50% 82%, #fff8e6, rgba(255, 227, 176, 0.85) 38%, rgba(247, 196, 137, 0) 72%),
+    radial-gradient(ellipse at 50% 8%, rgba(255, 217, 160, 0.35), rgba(255, 217, 160, 0) 55%),
+    radial-gradient(ellipse at 50% 78%, #f2a257, #c96a34 45%, #7d3820 78%, #3a1c0e);
+  box-shadow:
+    inset 0 0 46px rgba(42, 18, 8, 0.5),
+    inset 0 0 110px rgba(42, 18, 8, 0.35),
+    inset 0 -34px 54px rgba(255, 246, 224, 0.55);
+  animation: nm-cine-open calc(0.55s * var(--sp)) calc(1.8s * var(--sp)) var(--cine-e) forwards;
+}
+.nm-cine-portal-in::after {
+  /* Interior brightens to cream as the camera passes through. */
+  content: '';
+  position: absolute;
+  inset: 0;
   opacity: 0;
-  animation:
-    nm-cine-open calc(0.6s * var(--sp)) calc(1.55s * var(--sp)) var(--cine-e) forwards,
-    nm-cine-fadein calc(0.01s * var(--sp)) calc(1.55s * var(--sp)) forwards;
+  background: radial-gradient(ellipse at 50% 60%, #fff8e6, #fff6e0 55%, #ffedcb);
+  animation: nm-cine-lightfill calc(0.65s * var(--sp)) calc(2.35s * var(--sp)) linear forwards;
 }
 .nm-cine-portal-outline {
   position: absolute;
   inset: -7px;
   border: 1px solid var(--cine-gold);
-  border-radius: 107px 107px 8px 8px;
+  border-radius: 119px 119px 8px 8px;
   opacity: 0;
-  animation: nm-cine-fadein calc(0.4s * var(--sp)) calc(1.85s * var(--sp)) forwards;
+  animation:
+    nm-cine-fadein calc(0.35s * var(--sp)) calc(2.05s * var(--sp)) ease forwards,
+    nm-cine-off calc(0.25s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
 .nm-cine-line {
   position: absolute;
@@ -516,18 +605,8 @@
   box-shadow: 0 0 26px 7px rgba(255, 190, 110, 0.75);
   transform: scaleY(0);
   animation:
-    nm-cine-grow calc(0.4s * var(--sp)) calc(1.35s * var(--sp)) var(--cine-e) forwards,
-    nm-cine-off calc(0.25s * var(--sp)) calc(1.9s * var(--sp)) forwards;
-}
-.nm-cine-dust {
-  position: absolute;
-  bottom: -6px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #fff3d6;
-  opacity: 0;
-  animation: nm-cine-drift calc(2.6s * var(--sp)) calc(var(--t) * var(--sp)) infinite;
+    nm-cine-grow calc(0.35s * var(--sp)) calc(1.65s * var(--sp)) var(--cine-e) forwards,
+    nm-cine-off calc(0.16s * var(--sp)) calc(1.88s * var(--sp)) ease forwards;
 }
 .nm-cine-note { color: #d9c3b3; }
 .nm-cine-skip {
@@ -535,47 +614,44 @@
   bottom: max(18px, env(safe-area-inset-bottom));
   left: 0;
   right: 0;
-  z-index: 4;
+  z-index: 5;
   text-align: center;
   font-size: 11px;
   letter-spacing: 0.24em;
   text-transform: uppercase;
   color: rgba(232, 196, 138, 0.55);
   opacity: 0;
-  animation: nm-cine-fadein 0.8s calc(1s * var(--sp)) forwards;
+  animation:
+    nm-cine-fadein 0.8s calc(1s * var(--sp)) forwards,
+    nm-cine-off calc(0.3s * var(--sp)) calc(2.2s * var(--sp)) ease forwards;
   pointer-events: none;
 }
 @keyframes nm-cine-grow { to { transform: scaleY(1); } }
 @keyframes nm-cine-off { to { opacity: 0; } }
 @keyframes nm-cine-open { to { clip-path: inset(0 0 0 0); } }
 @keyframes nm-cine-fadein { to { opacity: 1; } }
-/* Gentle zoom, opacity HELD: the door does not fade away
-   alone — door + wordmark fade together as one unit in the
-   whole-splash exit fade into the app (Umar, 2026-12-18). */
-@keyframes nm-cine-zoom {
-  0% { transform: scale(1); opacity: 1; }
-  100% { transform: scale(1.35); opacity: 1; }
-}
-@keyframes nm-cine-up { to { transform: none; } }
-@keyframes nm-cine-rule { to { transform: scaleX(1); } }
 @keyframes nm-cine-rise { to { opacity: 1; transform: none; } }
-@keyframes nm-cine-drift {
-  0% { opacity: 0; transform: translate(0, 0); }
-  20% { opacity: 0.9; }
-  100% { opacity: 0; transform: translate(var(--x), -240px); }
-}
 @media (max-height: 680px) {
-  .nm-cine-portal { width: 156px; height: 226px; margin: -113px 0 0 -78px; top: calc(50% - 92px); }
-  .nm-cine-arch-slot { top: calc(50% - 92px); }
-  .nm-cine-content { top: calc(50% + 34px); }
-  .nm-cine-word { font-size: 32px; }
+  .nm-cine-doorbox { height: 320px; }
+  .nm-cine-portal { width: 196px; height: 320px; margin: -160px 0 0 -98px; }
+  .nm-cine-portal-in { border-radius: 94px 94px 4px 4px; }
+  .nm-cine-portal-outline { border-radius: 101px 101px 8px 8px; }
+  .nm-cine-arch-slot { top: 104px; }
+  .nm-cine-content { margin-top: 18px; }
+  .nm-cine-word { font-size: 36px; }
   .nm-cine-lede { font-size: 16px; margin-top: 10px; }
 }
-/* Reduced motion: his end state, static, plain cross-fade. */
+@media (max-width: 400px) {
+  .nm-cine-doorbox { --arch-gap: 76px; }
+}
+/* Reduced motion: static end state, plain cross-fade. */
 .nm-cine-static .nm-cine-portal,
 .nm-cine-static .nm-cine-arches,
+.nm-cine-static .nm-cine-lightfill,
+.nm-cine-static .nm-cine-floorglow,
 .nm-cine-static .nm-cine-skip { display: none; }
-.nm-cine-static .nm-cine-word span,
+.nm-cine-static .nm-cine-content,
+.nm-cine-static .nm-cine-word,
 .nm-cine-static .nm-cine-rule,
 .nm-cine-static .nm-cine-tag,
 .nm-cine-static .nm-cine-lede {
@@ -583,6 +659,7 @@
   opacity: 1;
   transform: none;
 }
+.nm-cine-static .nm-cine-word .nm-cine-word-accent { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .nm-cine-stage * { animation-duration: 0.01ms !important; animation-delay: 0s !important; }
 }

@@ -50,13 +50,16 @@ describe('DoorIntro SSR — real page beneath a simple splash', () => {
     expect(html).toContain('data-door-rule="true"')
     expect(html).toContain('Borrow · Rent · Buy · Sell')
     expect(html).toContain('data-door-arches="true"')
-    expect(html).toContain('Vehicles')
-    expect(html).toContain('Arenas')
+    expect(html).toContain('VEHICLES')
+    expect(html).toContain('ARENAS')
+    expect(html).toContain('ITEMS')
+    expect(html).toContain('PROPERTIES')
+    expect(html).toContain('data-door-lightfill="true"')
     expect(html).not.toContain('nm-cine-card')
     expect(html.indexOf('data-door-destination')).toBeLessThan(html.indexOf('REAL PAGE MARKER'))
     expect(html).toContain('Everything behind the door')
-    // His dust motes and letter spans are present by design.
-    expect(html).toContain('nm-cine-dust')
+    // v16: no dots/dust anywhere in the intro.
+    expect(html).not.toContain('nm-cine-dust')
     expect(html).not.toContain('data-door-wall')
     // Destination carries no miniaturising transform.
     const dest = html.slice(
@@ -92,14 +95,14 @@ describe('stage transitions', () => {
 })
 
 describe('timings', () => {
-  it("signed-out totals ~3.0 seconds (wordmark rises during converge)", () => {
-    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(3000)
+  it("signed-out totals ~3.3 seconds (v16 complete zoom-through + joint fade)", () => {
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(3300)
   })
   it('signed-in is compressed to 0.55x', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
-    expect(total).toBe(1758)
+    expect(total).toBe(1950)
   })
-  it('both variants finish inside the 3.2s hard cap', () => {
+  it('both variants finish inside the 3.3s hard cap', () => {
     expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBeLessThanOrEqual(DOOR_HARD_CAP_MS)
     expect(doorTotalMs(DOOR_TIMING_SIGNED_IN)).toBeLessThanOrEqual(DOOR_HARD_CAP_MS)
   })
