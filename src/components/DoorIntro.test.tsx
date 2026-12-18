@@ -95,14 +95,14 @@ describe('stage transitions', () => {
 })
 
 describe('timings', () => {
-  it("signed-out totals ~3.3 seconds (v16 complete zoom-through + joint fade)", () => {
-    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(3300)
+  it("signed-out totals ~3.45 seconds (v17 complete zoom-through + smooth joint fade)", () => {
+    expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBe(3450)
   })
   it('signed-in is compressed to 0.55x', () => {
     const total = doorTotalMs(DOOR_TIMING_SIGNED_IN)
-    expect(total).toBe(1950)
+    expect(total).toBe(2100)
   })
-  it('both variants finish inside the 3.3s hard cap', () => {
+  it('both variants finish inside the hard cap', () => {
     expect(doorTotalMs(DOOR_TIMING_SIGNED_OUT)).toBeLessThanOrEqual(DOOR_HARD_CAP_MS)
     expect(doorTotalMs(DOOR_TIMING_SIGNED_IN)).toBeLessThanOrEqual(DOOR_HARD_CAP_MS)
   })

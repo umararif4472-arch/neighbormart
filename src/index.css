@@ -350,13 +350,7 @@
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(ellipse at 50% 45%, #fff8e6, #fff6e0 55%, #ffedcb);
-  animation: nm-cine-lightfill calc(0.65s * var(--sp)) calc(2.35s * var(--sp)) linear forwards;
   will-change: opacity;
-}
-@keyframes nm-cine-lightfill {
-  0%, 10% { opacity: 0; }
-  42.5% { opacity: 0.41; }
-  68%, 100% { opacity: 1; }
 }
 .nm-cine-doorbox {
   position: relative;
@@ -375,9 +369,6 @@
   pointer-events: none;
   opacity: 0;
   background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(242, 162, 87, 0.5), rgba(242, 162, 87, 0.18) 55%, rgba(242, 162, 87, 0) 72%);
-  animation:
-    nm-cine-fadein calc(0.65s * var(--sp)) calc(1.65s * var(--sp)) ease forwards,
-    nm-cine-off calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
 .nm-cine-content {
   /* UNDER the door (Umar, 2026-12-18): written during the door
@@ -393,7 +384,6 @@
   flex-direction: column;
   align-items: center;
   opacity: 0;
-  animation: nm-cine-fadein calc(0.01s * var(--sp)) calc(1.35s * var(--sp)) forwards;
 }
 .nm-cine-word {
   font-family: Georgia, 'Times New Roman', serif;
@@ -405,17 +395,11 @@
   transform: translateY(16px);
   /* Whole-unit fade+rise 1.45-1.95s under the door; darkens
      against the filling light 2.415-2.84s. */
-  animation:
-    nm-cine-rise calc(0.5s * var(--sp)) calc(1.45s * var(--sp)) var(--cine-e) forwards,
-    nm-cine-darken-word calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
   will-change: transform, opacity;
 }
 .nm-cine-word .nm-cine-word-accent {
   color: #e08a62;
-  animation: nm-cine-darken-accent calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
-@keyframes nm-cine-darken-word { to { color: #3a2218; } }
-@keyframes nm-cine-darken-accent { to { color: #a44b2d; } }
 .nm-cine-rule {
   height: 1px;
   width: 220px;
@@ -423,9 +407,6 @@
   color: var(--cine-gold);
   background: linear-gradient(90deg, transparent, currentColor, transparent);
   transform: scaleX(0);
-  animation:
-    nm-cine-rule calc(0.35s * var(--sp)) calc(1.95s * var(--sp)) var(--cine-e) forwards,
-    nm-cine-darken-accent calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
 .nm-cine-tag {
   font-size: 11px;
@@ -435,11 +416,7 @@
   color: var(--cine-gold);
   opacity: 0;
   text-align: center;
-  animation:
-    nm-cine-fadein calc(0.25s * var(--sp)) calc(2.1s * var(--sp)) ease forwards,
-    nm-cine-darken-tag calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
-@keyframes nm-cine-darken-tag { to { color: #8a5a1e; } }
 .nm-cine-lede {
   font-family: Georgia, 'Times New Roman', serif;
   font-style: italic;
@@ -449,11 +426,7 @@
   text-align: center;
   opacity: 0;
   transform: translateY(10px);
-  animation:
-    nm-cine-rise calc(0.3s * var(--sp)) calc(2.2s * var(--sp)) var(--cine-e) forwards,
-    nm-cine-darken-lede calc(0.425s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
 }
-@keyframes nm-cine-darken-lede { to { color: #5e3a22; } }
 
 /* Four category doors open the story, names under each, then
    converge into the main doorway. Transform/opacity only. */
@@ -477,15 +450,7 @@
   transform: translateX(var(--dx));
   /* Visible smooth converge 1.15-1.9s (easeInOutCubic, slight
      arc + shrink), fading as they merge 1.65-1.95s. */
-  animation:
-    nm-cine-converge calc(0.75s * var(--sp)) calc(1.15s * var(--sp)) var(--cine-eio) forwards,
-    nm-cine-off calc(0.3s * var(--sp)) calc(1.65s * var(--sp)) ease forwards;
   will-change: transform, opacity;
-}
-@keyframes nm-cine-converge {
-  0% { transform: translate(var(--dx), 0) scale(1); }
-  50% { transform: translate(calc(var(--dx) * 0.765), -26px) scale(0.76); }
-  100% { transform: translate(calc(var(--dx) * 0.06), 0) scale(0.52); }
 }
 .nm-cine-arch {
   position: relative;
@@ -499,7 +464,6 @@
   justify-content: center;
   opacity: 0;
   transform: translateY(38px);
-  animation: nm-cine-rise calc(0.6s * var(--sp)) calc((0.05s + var(--i) * 0.12s) * var(--sp)) var(--cine-e) forwards;
   will-change: transform, opacity;
 }
 .nm-cine-arch-glow {
@@ -508,13 +472,11 @@
   opacity: 0;
   /* Even vertical glow — no radial hotspot/dot (v14 flaw). */
   background: linear-gradient(180deg, rgba(125, 56, 32, 0.85), rgba(242, 162, 87, 0.9) 55%, #ffe3b0);
-  animation: nm-cine-fadein calc(0.6s * var(--sp)) calc((0.35s + var(--i) * 0.12s) * var(--sp)) ease forwards;
 }
 .nm-cine-arch-emoji {
   position: relative;
   font-size: 26px;
   line-height: 1;
-  animation: nm-cine-off calc(0.2s * var(--sp)) calc(1.05s * var(--sp)) ease forwards;
 }
 .nm-cine-arch-label {
   font-size: 10px;
@@ -524,9 +486,6 @@
   color: var(--cine-gold);
   opacity: 0;
   /* Name under its door, fades out before the doors move. */
-  animation:
-    nm-cine-fadein calc(0.45s * var(--sp)) calc((0.3s + var(--i) * 0.12s) * var(--sp)) ease forwards,
-    nm-cine-off calc(0.2s * var(--sp)) calc(1.05s * var(--sp)) ease forwards;
 }
 .nm-cine-portal {
   position: absolute;
@@ -542,26 +501,17 @@
      zoom-through 2.35-3.0s: scale 1->6.5 on the Flutter
      power curve 1+5.5*t^2.2 (stops sampled from it), opacity
      held — door+wordmark fade together in the exit fade. */
-  animation:
-    nm-cine-fadein calc(0.01s * var(--sp)) calc(1.6s * var(--sp)) forwards,
-    nm-cine-zoom calc(0.65s * var(--sp)) calc(2.35s * var(--sp)) linear forwards;
   transform-origin: 50% 100%;
   will-change: transform, opacity;
-}
-@keyframes nm-cine-zoom {
-  0% { transform: scale(1); }
-  25% { transform: scale(1.26); }
-  50% { transform: scale(2.2); }
-  75% { transform: scale(3.92); }
-  90% { transform: scale(5.36); }
-  100% { transform: scale(6.5); }
 }
 .nm-cine-portal-in {
   position: absolute;
   inset: 0;
   overflow: hidden;
   border-radius: 112px 112px 4px 4px;
-  clip-path: inset(0 49.6% 0 49.6%);
+  transform: scaleX(0.02);
+  transform-origin: 50% 50%;
+  will-change: transform;
   /* Rich layered interior (Flutter _PortalInteriorPainter):
      cream core low, amber mid, dark rim, top glow, inner
      arch shadow — not a flat orange fill. */
@@ -573,16 +523,10 @@
     inset 0 0 46px rgba(42, 18, 8, 0.5),
     inset 0 0 110px rgba(42, 18, 8, 0.35),
     inset 0 -34px 54px rgba(255, 246, 224, 0.55);
-  animation: nm-cine-open calc(0.55s * var(--sp)) calc(1.8s * var(--sp)) var(--cine-e) forwards;
 }
-.nm-cine-portal-in::after {
-  /* Interior brightens to cream as the camera passes through. */
-  content: '';
-  position: absolute;
-  inset: 0;
-  opacity: 0;
+.nm-cine-portal-cream {
+  position: absolute; inset: 0; opacity: 0; pointer-events: none;
   background: radial-gradient(ellipse at 50% 60%, #fff8e6, #fff6e0 55%, #ffedcb);
-  animation: nm-cine-lightfill calc(0.65s * var(--sp)) calc(2.35s * var(--sp)) linear forwards;
 }
 .nm-cine-portal-outline {
   position: absolute;
@@ -590,9 +534,8 @@
   border: 1px solid var(--cine-gold);
   border-radius: 119px 119px 8px 8px;
   opacity: 0;
-  animation:
-    nm-cine-fadein calc(0.35s * var(--sp)) calc(2.05s * var(--sp)) ease forwards,
-    nm-cine-off calc(0.25s * var(--sp)) calc(2.415s * var(--sp)) linear forwards;
+  transform: scaleX(0.02);
+  transform-origin: 50% 50%;
 }
 .nm-cine-line {
   position: absolute;
@@ -604,9 +547,7 @@
   background: #ffe9c4;
   box-shadow: 0 0 26px 7px rgba(255, 190, 110, 0.75);
   transform: scaleY(0);
-  animation:
-    nm-cine-grow calc(0.35s * var(--sp)) calc(1.65s * var(--sp)) var(--cine-e) forwards,
-    nm-cine-off calc(0.16s * var(--sp)) calc(1.88s * var(--sp)) ease forwards;
+  transform-origin: 50% 50%;
 }
 .nm-cine-note { color: #d9c3b3; }
 .nm-cine-skip {
@@ -621,16 +562,8 @@
   text-transform: uppercase;
   color: rgba(232, 196, 138, 0.55);
   opacity: 0;
-  animation:
-    nm-cine-fadein 0.8s calc(1s * var(--sp)) forwards,
-    nm-cine-off calc(0.3s * var(--sp)) calc(2.2s * var(--sp)) ease forwards;
   pointer-events: none;
 }
-@keyframes nm-cine-grow { to { transform: scaleY(1); } }
-@keyframes nm-cine-off { to { opacity: 0; } }
-@keyframes nm-cine-open { to { clip-path: inset(0 0 0 0); } }
-@keyframes nm-cine-fadein { to { opacity: 1; } }
-@keyframes nm-cine-rise { to { opacity: 1; transform: none; } }
 @media (max-height: 680px) {
   .nm-cine-doorbox { height: 320px; }
   .nm-cine-portal { width: 196px; height: 320px; margin: -160px 0 0 -98px; }
@@ -643,11 +576,15 @@
 }
 @media (max-width: 400px) {
   .nm-cine-doorbox { --arch-gap: 76px; }
+  .nm-cine-arch-slot { width: 64px; margin-left: -32px; }
+  .nm-cine-arch { width: 64px; height: 104px; border-radius: 32px 32px 6px 6px; }
+  .nm-cine-arch-label { font-size: 9px; letter-spacing: 0.5px; }
 }
 /* Reduced motion: static end state, plain cross-fade. */
 .nm-cine-static .nm-cine-portal,
 .nm-cine-static .nm-cine-arches,
 .nm-cine-static .nm-cine-lightfill,
+.nm-cine-static .nm-cine-portal-cream,
 .nm-cine-static .nm-cine-floorglow,
 .nm-cine-static .nm-cine-skip { display: none; }
 .nm-cine-static .nm-cine-content,
@@ -655,7 +592,6 @@
 .nm-cine-static .nm-cine-rule,
 .nm-cine-static .nm-cine-tag,
 .nm-cine-static .nm-cine-lede {
-  animation: none;
   opacity: 1;
   transform: none;
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route } from 'react-router-dom'
 import { useApp } from '@/context/AppContext'
 import { AppHydrationError, AppSplash } from '@/components/layout/BootScreens'
@@ -98,6 +98,12 @@ export default function App() {
 
   // Visible tier-up/down moments fire from anywhere in the app.
   useTierWatcher()
+
+  // Preload the landing chunk during the door intro so the fade
+  // lands on the real home page, never a skeleton sheet.
+  useEffect(() => {
+    void import('@/features/landing/LandingPage')
+  }, [])
 
   // The Open Door intro WRAPS every boot branch: the real content
   // renders underneath its wall from the first frame (miniaturised

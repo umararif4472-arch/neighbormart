@@ -83,6 +83,24 @@
         ]
       }
     </script>
+    <style>
+      /* SEO fallback: crawlable in the DOM, never flashed visually
+         before the splash (Umar phone video 2026-12-18). Dark stage
+         background matches the intro so first paint is the stage. */
+      body { margin: 0; background: #140d0a; }
+      .nm-seo-fallback {
+        position: absolute !important; width: 1px !important; height: 1px !important;
+        min-height: 0 !important; padding: 0 !important; margin: -1px !important;
+        overflow: hidden !important; clip: rect(0 0 0 0) !important;
+        clip-path: inset(50%) !important; white-space: nowrap !important;
+      }
+    </style>
+    <noscript><style>
+      .nm-seo-fallback { position: static !important; width: auto !important; height: auto !important;
+        min-height: 100vh !important; padding: 2rem 1.25rem !important; margin: 0 !important;
+        overflow: visible !important; clip: auto !important; clip-path: none !important;
+        white-space: normal !important; }
+    </style></noscript>
     <script>
       // Apply the stored/system theme before first paint (no flash).
       // Mirrors src/utils/theme.ts — keep the key + logic in sync.
@@ -97,7 +115,7 @@
   </head>
   <body>
     <div id="root">
-      <main style="font-family:system-ui,sans-serif;background:#F6EBDD;color:#3A2218;min-height:100vh;padding:2rem 1.25rem;box-sizing:border-box">
+      <main class="nm-seo-fallback" style="font-family:system-ui,sans-serif;background:#F6EBDD;color:#3A2218;min-height:100vh;padding:2rem 1.25rem;box-sizing:border-box">
         <p style="font-weight:700;font-size:1.5rem;margin:0 0 .5rem">NeighborMart</p>
         <h1 style="font-size:1.75rem;line-height:1.25;margin:0 0 .75rem">Everything behind the door — borrow, rent, buy &amp; sell near you</h1>
         <p style="max-width:42rem;line-height:1.6">NeighborMart is a marketplace for the whole world, Pakistan specially. People list items and tools, vehicles, properties, and arenas and venues for others nearby to borrow, rent, or buy — prices in PKR, with AI photo listing and Smart Search in English, Urdu and Roman Urdu.</p>
