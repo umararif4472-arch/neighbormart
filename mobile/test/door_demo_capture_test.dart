@@ -96,26 +96,27 @@ void main() {
         ),
       );
       await tester.pump();
-      final dir = Directory('/tmp/v16frames')..createSync(recursive: true);
+      final dir = Directory('/tmp/v17appframes')..createSync(recursive: true);
       for (final f in dir.listSync()) {
         f.deleteSync();
       }
       const frameMs = 1000 / 60;
       var frame = 0;
       // 3.6 s at 60 fps = 216 frames (splash + fade to home).
-      while (frame < 216) {
+      while (frame < 228) {
         await tester.pump(const Duration(microseconds: 16667));
         final boundary =
             key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         await tester.runAsync(() async {
           final image = await boundary.toImage(pixelRatio: 1.0);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-          File('/tmp/v16frames/frame_${frame.toString().padLeft(4, '0')}.png')
-              .writeAsBytesSync(bytes!.buffer.asUint8List());
+          File(
+            '/tmp/v17appframes/frame_${frame.toString().padLeft(4, '0')}.png',
+          ).writeAsBytesSync(bytes!.buffer.asUint8List());
           image.dispose();
         });
         frame++;
-        if (completed && frame > 207) break;
+        if (completed && frame > 219) break;
       }
       // ignore: avoid_print
       print(

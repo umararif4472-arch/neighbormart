@@ -34,9 +34,10 @@ import '../../../core/config.dart';
 /// into the app.
 /// Choreography is authored on the signed-out 3000 ms timeline;
 /// signed-in compresses the same fractions to 0.55x (1650 ms).
-/// Exit fade: 300 ms (~3.3 s / ~1.95 s totals). The real destination is mounted beneath
-/// from frame 0, unscaled and input-blocked, and revealed by
-/// the whole-splash fade. Tap skips straight to the fade.
+/// Exit fade: 450 ms (~3.45 s / ~2.1 s totals, web v17). The real destination is mounted beneath
+/// from frame 0, unscaled, input-blocked and HIDDEN while the
+/// splash plays (no skeleton/ghost sheet sliding under it),
+/// crossfading in as door + wordmark fade together. Tap skips straight to the fade.
 /// HARD CAP (Umar, 2026-12-18, "It's stuck"): the fade fires
 /// at the hold deadline REGARDLESS of bootstrap/auth/data —
 /// a slow load never holds the settled splash; door +
@@ -102,7 +103,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   static const _timelineMs = 3000;
 
   int get _holdMs => widget.signedIn ? 1650 : _timelineMs;
-  int get _exitMs => 300;
+  int get _exitMs => 450;
 
   late final AnimationController _enter = AnimationController(
     vsync: this,
@@ -276,8 +277,14 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
           children: [
             // The live destination, unscaled beneath the splash,
             // input-blocked until the intro fully completes.
-            RepaintBoundary(
-              child: AbsorbPointer(absorbing: true, child: widget.child),
+            // Hidden until exit (web v17): destination animations
+            // finish unseen, no ghost sheet; crossfades in synced
+            // with the door + wordmark fade.
+            Opacity(
+              opacity: _fade.value.clamp(0.0, 1.0),
+              child: RepaintBoundary(
+                child: AbsorbPointer(absorbing: true, child: widget.child),
+              ),
             ),
             Opacity(
               opacity: splashOpacity,
@@ -566,7 +573,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     // arches shrink + fade as they merge — no overlapping text
     // pile-up at the centre (Umar phone video, 2026-12-18).
     final labelFade = 1 - _seg(1050, 1250, Curves.ease);
-    final convergeFade = 1 - _seg(1650, 1950, Curves.ease);
+    final convergeFade = 1 - _seg(1550, 1850, Curves.ease);
     return IgnorePointer(
       child: Align(
         alignment: const Alignment(0, 0.35),
@@ -593,7 +600,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                             26 * math.sin(converge * math.pi),
                       ),
                       child: Transform.scale(
-                        scale: 1 - 0.48 * converge,
+                        scale: 1 - 0.62 * converge,
                         child: SizedBox(
                           width: 76,
                           child: Column(
@@ -733,12 +740,13 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     // Opacity held at 1 through the zoom: door + wordmark
     // fade together in the exit fade, never separately.
     const portalOpacity = 1.0;
-    final open = _seg(1800, 2350);
-    // clip-path inset(0 49.6% 0 49.6%) -> inset(0 0 0 0)
-    final halfWidth = 0.004 + 0.496 * open;
+    // Web v17: portal opens by scaleX (transform only) to a
+    // WIDE arch — clip sliver could stall as a narrow pillar.
+    final open = 0.02 + 0.98 * _seg(1650, 2150);
     final lineGrow = _seg(1650, 2000);
     final lineOpacity = 1 - _seg(1880, 2040, Curves.ease);
-    final outlineOpacity = _seg(2050, 2400, Curves.ease) * (1 - _lightFill);
+    final outlineOpacity =
+        _seg(1950, 2300, Curves.ease) * (1 - _seg(2415, 2665, Curves.ease));
 
     return IgnorePointer(
       child: Center(
@@ -762,8 +770,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                     // `.in`: the glowing arch interior, clipped
                     // open from the centre line.
                     Positioned.fill(
-                      child: ClipRect(
-                        clipper: _CentreSliverClipper(halfWidth),
+                      child: Transform.scale(
+                        scaleX: open,
                         child: ClipRRect(
                           borderRadius: const BorderRadius.only(
                             topLeft: Radius.circular(112),
@@ -792,16 +800,19 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                       top: -7,
                       right: -7,
                       bottom: -7,
-                      child: Opacity(
-                        opacity: outlineOpacity,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border.all(color: _gold),
-                            borderRadius: const BorderRadius.only(
-                              topLeft: Radius.circular(119),
-                              topRight: Radius.circular(119),
-                              bottomLeft: Radius.circular(8),
-                              bottomRight: Radius.circular(8),
+                      child: Transform.scale(
+                        scaleX: open,
+                        child: Opacity(
+                          opacity: outlineOpacity,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              border: Border.all(color: _gold),
+                              borderRadius: const BorderRadius.only(
+                                topLeft: Radius.circular(119),
+                                topRight: Radius.circular(119),
+                                bottomLeft: Radius.circular(8),
+                                bottomRight: Radius.circular(8),
+                              ),
                             ),
                           ),
                         ),
@@ -1090,23 +1101,4 @@ class _LineGlowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LineGlowPainter old) => false;
-}
-
-/// Clips to a centre vertical sliver of half-width [halfWidth]
-/// (fraction of the full width) — the arch opening.
-class _CentreSliverClipper extends CustomClipper<Rect> {
-  final double halfWidth;
-
-  const _CentreSliverClipper(this.halfWidth);
-
-  @override
-  Rect getClip(Size size) => Rect.fromLTWH(
-    size.width * (0.5 - halfWidth),
-    0,
-    size.width * halfWidth * 2,
-    size.height,
-  );
-
-  @override
-  bool shouldReclip(_CentreSliverClipper old) => old.halfWidth != halfWidth;
 }
