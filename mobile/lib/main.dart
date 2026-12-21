@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,6 +15,17 @@ import 'ui/app_root.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Cold open: dark system bars from frame 0, matching the native
+  // launch splash (#140D0A) and the door intro stage — no white
+  // bar flash before the animation.
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Color(0xFF140D0A),
+      statusBarIconBrightness: Brightness.light,
+      systemNavigationBarColor: Color(0xFF140D0A),
+      systemNavigationBarIconBrightness: Brightness.light,
+    ),
+  );
   // Wave 2 (G): the demo seed is deferred — a live cold start must not
   // pay to build a catalog it only discards in enableLiveMode(). The
   // bootstrap below builds it via loadLocalDemoData() when this build
@@ -86,6 +98,7 @@ class NeighborMartApp extends StatelessWidget {
       child: Consumer<AppState>(
         builder: (context, appState, _) => MaterialApp(
           title: kAppName,
+          color: const Color(0xFF140D0A),
           debugShowCheckedModeBanner: false,
           theme: buildAppTheme(),
           darkTheme: buildDarkAppTheme(),
