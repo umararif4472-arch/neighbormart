@@ -32,9 +32,10 @@ import '../../../core/config.dart';
 /// against the filling light so it stays readable under the
 /// door, then door + wordmark fade together as one unit
 /// into the app.
-/// Choreography is authored on the signed-out 3000 ms timeline;
-/// signed-in compresses the same fractions to 0.55x (1650 ms).
-/// Exit fade: 450 ms (~3.45 s / ~2.1 s totals, web v17). The real destination is mounted beneath
+/// Approved demo 2026-12-21 (icons-line-door): 3600 ms timeline
+/// + 450 ms exit fade = ~4.05 s for everyone. Four icon doors
+/// merge into a straight line, the line expands into the big
+/// door, then the camera zooms in through it. The real destination is mounted beneath
 /// from frame 0, unscaled, input-blocked and HIDDEN while the
 /// splash plays (no skeleton/ghost sheet sliding under it),
 /// crossfading in as door + wordmark fade together. Tap skips straight to the fade.
@@ -89,7 +90,6 @@ const _stageTop = Color(0xFF2B1A12);
 const _fg = Color(0xFFF5E9E0);
 const _gold = Color(0xFFE8C48A);
 const _mart = Color(0xFFE08A62);
-const _ledeColor = Color(0xFFD9C3B3);
 const _serif = 'Georgia';
 const _serifFallback = ['Times New Roman', 'serif'];
 
@@ -100,9 +100,9 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// The choreography is authored on this timeline (the HTML
   /// delays/durations in ms). Signed-in runs the same fractions
   /// in 0.55x the time.
-  static const _timelineMs = 3000;
+  static const _timelineMs = 3600;
 
-  int get _holdMs => widget.signedIn ? 1650 : _timelineMs;
+  int get _holdMs => _timelineMs; // Approved demo runs ~4s for everyone
   int get _exitMs => 450;
 
   late final AnimationController _enter = AnimationController(
@@ -140,7 +140,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// retry overlay, where the settled door is shown instead.
   double get _zoomRaw {
     if (_reduceMotion || _failed) return 0;
-    return ((_tMs - 2350) / 650).clamp(0.0, 1.0);
+    return ((_tMs - 3100) / 500).clamp(0.0, 1.0);
   }
 
   /// Power-curve zoom: fills the screen well before the end
@@ -154,7 +154,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   // Keyed to raw zoom time, not eased progress: the portal
   // already covers the screen mid-zoom, so the light fill
   // and wordmark darkening must keep pace with it.
-  double get _lightFill => ((_zoomRaw - 0.1) / 0.65).clamp(0.0, 1.0);
+  double get _lightFill => ((_zoomRaw - 0.05) / 0.5).clamp(0.0, 1.0);
 
   @override
   void initState() {
@@ -391,7 +391,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     // fragments/dashes peeking under the arches (v13 flaw).
     // Layout space is reserved so nothing jumps.
     return Opacity(
-      opacity: _tMs < 1350 ? 0 : 1,
+      opacity: _tMs < 1050 ? 0 : 1,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Padding(
@@ -404,8 +404,6 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
               _rule(),
               const SizedBox(height: 14),
               _tag(),
-              const SizedBox(height: 14),
-              _lede(),
             ],
           ),
         ),
@@ -417,7 +415,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// fills the lower composition and grounds the portal
   /// (v13 flaw: empty lower half).
   Widget _floorGlow() {
-    final t = _seg(1650, 2300, Curves.ease);
+    final t = _seg(2550, 3100, Curves.ease);
     if (t <= 0) return const SizedBox.shrink();
     return Positioned(
       left: 0,
@@ -444,7 +442,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     const word = 'NeighborMart';
     // Whole-unit fade + gentle rise under the door — no
     // clipped letter fragments mid-reveal (v13/v14 flaw).
-    final t = _seg(1450, 1950);
+    final t = _seg(1100, 1650);
     return Semantics(
       label: kAppName,
       child: ExcludeSemantics(
@@ -463,7 +461,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                       style: TextStyle(
                         fontFamily: _serif,
                         fontFamilyFallback: _serifFallback,
-                        fontSize: 48,
+                        fontSize: 38,
                         height: 1.1,
                         fontWeight: FontWeight.w400,
                         letterSpacing: 0.4,
@@ -492,9 +490,9 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// 1.75 s, as the portal opens (scaleX — transform only).
   Widget _rule() {
     return Transform.scale(
-      scaleX: _seg(1950, 2300),
+      scaleX: _seg(1500, 1950),
       child: Container(
-        width: 220,
+        width: 180,
         height: 1,
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -513,7 +511,7 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// 1.9 s.
   Widget _tag() {
     return Opacity(
-      opacity: _seg(2100, 2350, Curves.ease),
+      opacity: _seg(1650, 2000, Curves.ease),
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
@@ -531,29 +529,6 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     );
   }
 
-  /// `.lede`: italic Georgia 19px #d9c3b3, rises 10px from
-  /// 2.0 s.
-  Widget _lede() {
-    final t = _seg(2200, 2500);
-    return Opacity(
-      opacity: t,
-      child: Transform.translate(
-        offset: Offset(0, 10 * (1 - t)),
-        child: Text(
-          kAppTagline,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontFamily: _serif,
-            fontFamilyFallback: _serifFallback,
-            fontStyle: FontStyle.italic,
-            fontSize: 19,
-            color: Color.lerp(_ledeColor, const Color(0xFF5E3A22), _lightFill),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// The four sections as small arched doors that START the
   /// story (Umar, 2026-12-18): they rise and glow in a row
   /// (0.05–1.05 s), then converge into the centre doorway
@@ -561,22 +536,22 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
   /// fading as the main portal's line of light takes over.
   /// Transform/opacity only.
   Widget _arches() {
-    if (_tMs >= 1950) return const SizedBox.shrink();
+    if (_tMs >= 2300) return const SizedBox.shrink();
     const cats = [
-      ('🧰', 'ITEMS'),
-      ('🚗', 'VEHICLES'),
-      ('🏠', 'PROPERTIES'),
-      ('🏟️', 'ARENAS'),
+      (Icons.inventory_2_outlined, 'ITEMS'),
+      (Icons.directions_car_outlined, 'VEHICLES'),
+      (Icons.cottage_outlined, 'PROPERTIES'),
+      (Icons.emoji_events_outlined, 'ARENAS'),
     ];
-    final converge = _seg(1150, 1900, Curves.easeInOutCubic);
+    final converge = _seg(1550, 2180, Curves.easeInOutCubic);
     // Labels/emoji fade out BEFORE the arches move, and the
     // arches shrink + fade as they merge — no overlapping text
     // pile-up at the centre (Umar phone video, 2026-12-18).
-    final labelFade = 1 - _seg(1050, 1250, Curves.ease);
-    final convergeFade = 1 - _seg(1550, 1850, Curves.ease);
+    final labelFade = 1 - _seg(1400, 1620, Curves.ease);
+    final convergeFade = 1 - _seg(1980, 2160, Curves.ease);
     return IgnorePointer(
       child: Align(
-        alignment: const Alignment(0, 0.35),
+        alignment: const Alignment(0, 0.18),
         child: SizedBox(
           width: 360,
           height: 190,
@@ -587,35 +562,38 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                 Positioned(
                   left:
                       180 -
-                      38 +
-                      (i - 1.5) * 88 * (1 - 0.94 * converge * converge),
+                      32 +
+                      (i - 1.5) * 84 * (1 - 0.97 * converge * converge),
                   top: 0,
                   child: Opacity(
-                    opacity: (_seg(50 + i * 120, 650 + i * 120) * convergeFade)
+                    opacity: (_seg(80 + i * 130, 780 + i * 130) * convergeFade)
                         .clamp(0.0, 1.0),
                     child: Transform.translate(
                       offset: Offset(
                         0,
-                        38 * (1 - _seg(50 + i * 120, 650 + i * 120)) -
+                        38 * (1 - _seg(80 + i * 130, 780 + i * 130)) -
                             26 * math.sin(converge * math.pi),
                       ),
                       child: Transform.scale(
-                        scale: 1 - 0.62 * converge,
+                        // Merge into a straight line: doors
+                        // narrow to pillars, height held.
+                        scaleX: 1 - 0.86 * converge,
+                        scaleY: 1 + 0.55 * converge,
                         child: SizedBox(
-                          width: 76,
+                          width: 64,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
-                                width: 76,
-                                height: 116,
+                                width: 64,
+                                height: 104,
                                 decoration: BoxDecoration(
                                   border: Border.all(
                                     color: _gold.withValues(alpha: 0.55),
                                   ),
                                   borderRadius: const BorderRadius.only(
-                                    topLeft: Radius.circular(38),
-                                    topRight: Radius.circular(38),
+                                    topLeft: Radius.circular(32),
+                                    topRight: Radius.circular(32),
                                     bottomLeft: Radius.circular(6),
                                     bottomRight: Radius.circular(6),
                                   ),
@@ -630,8 +608,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                         alpha:
                                             0.85 *
                                             _seg(
-                                              350 + i * 120,
-                                              950 + i * 120,
+                                              350 + i * 130,
+                                              1050 + i * 130,
                                               Curves.ease,
                                             ),
                                       ),
@@ -639,8 +617,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                         alpha:
                                             0.9 *
                                             _seg(
-                                              350 + i * 120,
-                                              950 + i * 120,
+                                              350 + i * 130,
+                                              1050 + i * 130,
                                               Curves.ease,
                                             ),
                                       ),
@@ -658,22 +636,10 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                                 alignment: Alignment.center,
                                 child: Opacity(
                                   opacity: labelFade.clamp(0.0, 1.0),
-                                  child: SizedBox(
-                                    width: 40,
-                                    height: 40,
-                                    child: Center(
-                                      child: Text(
-                                        cats[i].$1,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 26,
-                                          height: 1,
-                                          fontFamilyFallback: [
-                                            'Noto Color Emoji',
-                                          ],
-                                        ),
-                                      ),
-                                    ),
+                                  child: Icon(
+                                    cats[i].$1,
+                                    size: 28,
+                                    color: const Color(0xFF5E2815),
                                   ),
                                 ),
                               ),
@@ -681,8 +647,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                               Opacity(
                                 opacity:
                                     (_seg(
-                                              300 + i * 120,
-                                              750 + i * 120,
+                                              380 + i * 130,
+                                              880 + i * 130,
                                               Curves.ease,
                                             ) *
                                             labelFade)
@@ -735,18 +701,19 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
     // line of light appears as they converge (1.35 s).
     // No end cutoff: the door stays through the exit fade so
     // it fades together with the wordmark under it.
-    if (_tMs < 1600) return const SizedBox.shrink();
+    if (_tMs < 2050) return const SizedBox.shrink();
     final zoomScale = _zoomScale;
     // Opacity held at 1 through the zoom: door + wordmark
     // fade together in the exit fade, never separately.
     const portalOpacity = 1.0;
     // Web v17: portal opens by scaleX (transform only) to a
     // WIDE arch — clip sliver could stall as a narrow pillar.
-    final open = 0.02 + 0.98 * _seg(1650, 2150);
-    final lineGrow = _seg(1650, 2000);
-    final lineOpacity = 1 - _seg(1880, 2040, Curves.ease);
+    final open = 0.012 + 0.988 * _seg(2520, 3080);
+    final lineGrow = _seg(2050, 2220);
+    final lineOpacity =
+        _seg(2050, 2200, Curves.ease) * (1 - _seg(2580, 2900, Curves.ease));
     final outlineOpacity =
-        _seg(1950, 2300, Curves.ease) * (1 - _seg(2415, 2665, Curves.ease));
+        _seg(2720, 3120, Curves.ease) * (1 - _seg(3180, 3450, Curves.ease));
 
     return IgnorePointer(
       child: Center(
@@ -762,8 +729,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
             scale: zoomScale,
             child: RepaintBoundary(
               child: SizedBox(
-                width: 232,
-                height: 380,
+                width: 176,
+                height: 300,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -774,8 +741,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                         scaleX: open,
                         child: ClipRRect(
                           borderRadius: const BorderRadius.only(
-                            topLeft: Radius.circular(112),
-                            topRight: Radius.circular(112),
+                            topLeft: Radius.circular(88),
+                            topRight: Radius.circular(88),
                             bottomLeft: Radius.circular(4),
                             bottomRight: Radius.circular(4),
                           ),
@@ -808,8 +775,8 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                             decoration: BoxDecoration(
                               border: Border.all(color: _gold),
                               borderRadius: const BorderRadius.only(
-                                topLeft: Radius.circular(119),
-                                topRight: Radius.circular(119),
+                                topLeft: Radius.circular(95),
+                                topRight: Radius.circular(95),
                                 bottomLeft: Radius.circular(8),
                                 bottomRight: Radius.circular(8),
                               ),
@@ -831,14 +798,14 @@ class _DoorIntroState extends State<DoorIntro> with TickerProviderStateMixin {
                               children: [
                                 SizedBox(
                                   width: 56,
-                                  height: 380,
+                                  height: 300,
                                   child: CustomPaint(
                                     painter: _LineGlowPainter(),
                                   ),
                                 ),
                                 Container(
                                   width: 2,
-                                  height: 380,
+                                  height: 300,
                                   color: const Color(0xFFFFE9C4),
                                 ),
                               ],

@@ -43,7 +43,9 @@ void main() {
       'assets/fonts/Poppins-SemiBold.ttf',
       'assets/fonts/Poppins-Bold.ttf',
     ]);
-    await load('Noto Color Emoji', ['$noto/NotoColorEmoji.ttf']);
+    await load('MaterialIcons', [
+      '${Platform.environment['HOME']}/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    ]);
   });
 
   testWidgets(
@@ -74,7 +76,7 @@ void main() {
       );
       // Timeline starts on the first presented frame.
       await tester.pump();
-      const steps = [500, 500, 500, 500, 500, 400];
+      const steps = [900, 500, 500, 300, 300, 500, 400];
       var t = 0;
       for (final step in steps) {
         await tester.pump(Duration(milliseconds: step));

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:neighbor_mart/core/config.dart';
 import 'package:neighbor_mart/core/theme/app_theme.dart';
 import 'package:neighbor_mart/state/app_state.dart';
 import 'package:neighbor_mart/ui/features/auth/landing_screen.dart';
@@ -110,7 +109,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 700));
     // The destination is already in the tree…
     expect(find.text('DESTINATION'), findsOneWidget);
-    expect(find.text(kAppTagline), findsOneWidget);
+    expect(find.text('BORROW · RENT · BUY · SELL'), findsOneWidget);
     expect(completed, isFalse);
     // …input-blocked by an absorbing AbsorbPointer…
     final absorbs = tester.widgetList<AbsorbPointer>(
@@ -150,7 +149,7 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 700));
-    expect(find.text(kAppTagline), findsOneWidget);
+    expect(find.text('BORROW · RENT · BUY · SELL'), findsOneWidget);
     expect(tester.takeException(), isNull);
     gate.complete();
     await pumpUntil(tester, () => completed);
@@ -164,17 +163,17 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () async {}, onComplete: () => completed = true),
     );
-    // Signed-out hold is 3000 ms (complete zoom-through),
-    // then a 300 ms fade: not done at 3.0 s…
-    await tester.pump(const Duration(milliseconds: 3000));
+    // Approved demo: 3600 ms hold + 450 ms fade (~4.05 s):
+    // not done at 3.6 s…
+    await tester.pump(const Duration(milliseconds: 3600));
     expect(completed, isFalse);
-    // …but hold + fade (3.3 s total) lands right after.
+    // …but hold + fade lands right after.
     final rest = await pumpUntil(tester, () => completed, maxMs: 3000);
     expect(completed, isTrue);
     expect(rest, lessThan(900));
     // The intro is gone; only the destination remains.
     expect(find.text('DESTINATION'), findsOneWidget);
-    expect(find.text(kAppTagline), findsNothing);
+    expect(find.text('BORROW · RENT · BUY · SELL'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -185,10 +184,9 @@ void main() {
     );
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 9000);
     expect(completed, isTrue);
-    // Hold 3000 + fade 300 = 3.3 s (wordmark under door,
-    // complete zoom-through, fade together).
-    expect(elapsed, greaterThanOrEqualTo(3200));
-    expect(elapsed, lessThanOrEqualTo(3700));
+    // Hold 3600 + fade 450 = ~4.05 s approved demo.
+    expect(elapsed, greaterThanOrEqualTo(3900));
+    expect(elapsed, lessThanOrEqualTo(4400));
   });
 
   testWidgets('tap skips the choreography', (tester) async {
@@ -218,7 +216,9 @@ void main() {
     expect(completed, isTrue);
   });
 
-  testWidgets('signed-in users get the short version', (tester) async {
+  testWidgets('signed-in users get the same approved ~4s version', (
+    tester,
+  ) async {
     var completed = false;
     await tester.pumpWidget(
       harness(
@@ -227,12 +227,10 @@ void main() {
         onComplete: () => completed = true,
       ),
     );
-    // Compressed 0.55x path: hold 1650 + fade 300 ≈ 1.95 s —
-    // well inside the signed-out bounds above.
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 6000);
     expect(completed, isTrue);
-    expect(elapsed, greaterThanOrEqualTo(1850));
-    expect(elapsed, lessThanOrEqualTo(2350));
+    expect(elapsed, greaterThanOrEqualTo(3900));
+    expect(elapsed, lessThanOrEqualTo(4400));
   });
 
   testWidgets('destination input is blocked during the intro', (tester) async {
@@ -278,9 +276,9 @@ void main() {
         reduceMotion: true,
       ),
     );
-    // Tagline is up from the first frame (no entrance timing).
+    // Tag is up from the first frame (no entrance timing).
     await tester.pump();
-    expect(find.text(kAppTagline), findsOneWidget);
+    expect(find.text('BORROW · RENT · BUY · SELL'), findsOneWidget);
     // No choreography or hold: just the 220 ms fade once ready.
     final elapsed = await pumpUntil(tester, () => completed, maxMs: 2500);
     expect(completed, isTrue);
@@ -288,7 +286,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('hard cap: fades by 3.6 s even if bootstrap never lands', (
+  testWidgets('hard cap: fades by 4.4 s even if bootstrap never lands', (
     tester,
   ) async {
     final gate = Completer<void>();
@@ -296,9 +294,9 @@ void main() {
     await tester.pumpWidget(
       harness(bootstrap: () => gate.future, onComplete: () => completed = true),
     );
-    final elapsed = await pumpUntil(tester, () => completed, maxMs: 4000);
+    final elapsed = await pumpUntil(tester, () => completed, maxMs: 5000);
     expect(completed, isTrue);
-    expect(elapsed, lessThanOrEqualTo(3600));
+    expect(elapsed, lessThanOrEqualTo(4400));
     expect(find.text('DESTINATION'), findsOneWidget);
   });
 
@@ -347,11 +345,10 @@ void main() {
     expect(find.text('ARENAS'), findsOneWidget);
     // …then converge into the door; settled end state is the
     // wordmark/tagline with no cards dumped after it.
-    for (var i = 0; i < 28; i++) {
+    for (var i = 0; i < 36; i++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
     expect(find.text('BORROW · RENT · BUY · SELL'), findsOneWidget);
-    expect(find.text(kAppTagline), findsOneWidget);
     expect(find.text('ITEMS'), findsNothing);
     expect(tester.takeException(), isNull);
     gate.complete();
