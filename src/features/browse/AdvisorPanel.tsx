@@ -160,7 +160,7 @@ export function AdvisorPanel({ currentUserId, onAlertSaved }: AdvisorPanelProps)
   const language: AdvisorLanguage = requirements?.language ?? 'en'
   const copy = COPY[language]
 
-  const recommendations = outcome?.recommendations ?? []
+  const recommendations = useMemo(() => outcome?.recommendations ?? [], [outcome])
   const ownerIds = useMemo(
     () => [...new Set(recommendations.map((r) => r.listing.ownerId))],
     [recommendations],
