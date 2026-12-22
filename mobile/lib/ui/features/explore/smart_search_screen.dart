@@ -236,6 +236,7 @@ class _SmartSearchScreenState extends State<SmartSearchScreen> {
           ListingType.borrow => 'Borrow (free)',
           ListingType.rent => 'Rent',
           ListingType.sell => 'Buy',
+          ListingType.purchase => 'Purchase (showroom buys yours)',
         },
       if (f.maxBudgetPkr != null) 'Under ${formatRs(f.maxBudgetPkr!)}',
       if (f.keywords.isNotEmpty) f.keywords.join(' '),

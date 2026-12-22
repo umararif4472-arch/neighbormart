@@ -111,6 +111,7 @@ const DEAL_TYPES: Array<{ value: ListingType | 'all'; label: string }> = [
   { value: 'borrow', label: 'Borrow (free)' },
   { value: 'rent', label: 'Rent' },
   { value: 'sell', label: 'Buy' },
+  { value: 'purchase', label: 'Showroom purchase' },
 ]
 
 const selectClass =

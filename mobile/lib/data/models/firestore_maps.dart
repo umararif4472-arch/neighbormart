@@ -49,6 +49,11 @@ extension ListingFirestoreWrite on Listing {
       'createdAt': _iso(createdAt),
       'updatedAt': _iso(updatedAt),
       'views': views,
+      // Stores & Showrooms (additive, optional): only written when a
+      // verified showroom owns the listing, so individual listings
+      // serialize exactly as before.
+      if (showroomId != null) 'showroomId': showroomId,
+      if (showroomName != null) 'showroomName': showroomName,
     };
     switch (this) {
       case ItemListing l:

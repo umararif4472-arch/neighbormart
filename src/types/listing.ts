@@ -20,7 +20,7 @@ import type { ISODateString, LatLng } from './common'
 export const LISTING_SECTIONS = ['items', 'vehicles', 'properties', 'arenas'] as const
 export type ListingSection = (typeof LISTING_SECTIONS)[number]
 
-export type ListingType = 'borrow' | 'rent' | 'sell'
+export type ListingType = 'borrow' | 'rent' | 'sell' | 'purchase'
 
 export type ListingStatus = 'active' | 'reserved' | 'rented' | 'sold' | 'paused' | 'removed'
 
@@ -55,6 +55,9 @@ interface ListingBase {
   views: number
   /** Phase 9: admin-featured listings lead the landing Featured row. */
   featured?: boolean
+  /** Stores & Showrooms (additive): absent = individual listing, as before. */
+  showroomId?: string
+  showroomName?: string
 }
 
 // --- Items & Tools ---------------------------------------------------------

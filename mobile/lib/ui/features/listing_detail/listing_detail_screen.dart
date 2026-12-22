@@ -267,11 +267,16 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
         return _ArenaBooking(listing: listing as ArenaListing);
       case ListingSection.vehicles:
       case ListingSection.properties:
-        if (listing.listingType == ListingType.sell) {
+        if (listing.listingType == ListingType.sell ||
+            listing.listingType == ListingType.purchase) {
           return FilledButton.icon(
             onPressed: () => _showOfferSheet(context, state, listing),
             icon: const Icon(Icons.local_offer_outlined),
-            label: const Text('Make an offer'),
+            label: Text(
+              listing.listingType == ListingType.purchase
+                  ? 'Sell yours to this showroom'
+                  : 'Make an offer',
+            ),
           );
         }
         return FilledButton.icon(

@@ -53,6 +53,9 @@ export interface ListItemDraft {
   price: number | ''
   priceUnit: PriceUnit
   negotiable: boolean
+  postAsShowroom: boolean
+  showroomId: string
+  showroomName: string
   // items
   category: ItemCategory | ''
   condition: string
@@ -115,6 +118,9 @@ export const EMPTY_DRAFT: ListItemDraft = {
   price: '',
   priceUnit: 'day',
   negotiable: false,
+  postAsShowroom: false,
+  showroomId: '',
+  showroomName: '',
   category: '',
   condition: '',
   maxDurationDays: '',
@@ -188,7 +194,8 @@ function validateTitle(title: string): string | undefined {
 /** Step 0: section + deal type + title. */
 export function validateSectionStep(draft: ListItemDraft): FormErrors {
   const errors: FormErrors = {}
-  if (!dealTypesFor(draft.section).includes(draft.listingType)) {
+  if (draft.listingType === 'purchase' && !draft.postAsShowroom) errors.listingType = 'Purchase is only for verified showrooms.'
+  else if (draft.listingType !== 'purchase' && !dealTypesFor(draft.section).includes(draft.listingType)) {
     errors.listingType =
       draft.section === 'arenas'
         ? 'Arenas are rented by the slot.'
@@ -365,7 +372,7 @@ export function buildCreateInput(
   draft: ListItemDraft,
   ownerId: string,
 ): { input: CreateListingInput } | { errors: FormErrors } {
-  const isSell = draft.listingType === 'sell'
+  const isSell = draft.listingType === 'sell' || draft.listingType === 'purchase'
   const price = draft.listingType === 'borrow' ? 0 : Number(draft.price || 0)
   const priceUnit: PriceUnit = isSell
     ? 'fixed'
@@ -440,6 +447,7 @@ export function buildCreateInput(
     negotiable: isSell ? draft.negotiable : false,
     photos: draft.photos,
     details,
+    ...(draft.postAsShowroom && draft.showroomId ? { showroomId: draft.showroomId, showroomName: draft.showroomName } : {}),
   }
   const errors = validateCreateListingInput(input)
   return Object.keys(errors).length > 0 ? { errors: errors as FormErrors } : { input }
@@ -475,6 +483,7 @@ export function buildPreviewListing(draft: ListItemDraft, owner: User): Listing 
     createdAt: now,
     updatedAt: now,
     views: 0,
+    ...(input.showroomId ? { showroomId: input.showroomId, showroomName: input.showroomName } : {}),
     details: input.details,
   } as Listing
 }
@@ -504,7 +513,7 @@ function coerceForSection(draft: ListItemDraft): ListItemDraft {
   const types = dealTypesFor(draft.section)
   return {
     ...draft,
-    listingType: types.includes(draft.listingType) ? draft.listingType : types[0],
+    listingType: types.includes(draft.listingType) || (draft.listingType==='purchase' && draft.postAsShowroom && draft.section!=='arenas') ? draft.listingType : types[0],
     priceUnit: DEFAULT_PRICE_UNIT[draft.section],
     photos: draft.photos.slice(0, PHOTO_LIMITS[draft.section]),
   }
@@ -652,7 +661,7 @@ export function readDraftFromStorage(): { draft: ListItemDraft; stepIndex: numbe
     const draft: ListItemDraft = {
       ...EMPTY_DRAFT,
       section,
-      listingType: asOneOf(rec.listingType, ['borrow', 'rent', 'sell'] as const, 'borrow'),
+      listingType: asOneOf(rec.listingType, ['borrow', 'rent', 'sell', 'purchase'] as const, 'borrow'),
       title: asString(rec.title),
       description: asString(rec.description),
       photos,

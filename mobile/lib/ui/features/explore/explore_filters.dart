@@ -76,6 +76,7 @@ String _typeLabel(ListingType type) => switch (type) {
   ListingType.borrow => 'Borrow',
   ListingType.rent => 'Rent',
   ListingType.sell => 'Sell',
+  ListingType.purchase => 'Purchase',
 };
 
 /// Opens the Explore filter sheet. Resolves to the edited filter

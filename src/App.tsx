@@ -32,6 +32,9 @@ const ListItemPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
 )
+const ShowroomsPage = lazy(() => import('@/features/showrooms/ShowroomsPage').then(m=>({default:m.ShowroomsPage})))
+const ShowroomProfilePage = lazy(() => import('@/features/showrooms/ShowroomsPage').then(m=>({default:m.ShowroomProfilePage})))
+const RegisterShowroomPage = lazy(() => import('@/features/showrooms/ShowroomsPage').then(m=>({default:m.RegisterShowroomPage})))
 const ServicesPage = lazy(() =>
   import('@/features/services/ServicesPage').then((m) => ({ default: m.ServicesPage })),
 )
@@ -181,6 +184,9 @@ export default function App() {
               </ErrorBoundary>
             }
           />
+          <Route path="showrooms" element={<ErrorBoundary><ShowroomsPage /></ErrorBoundary>} />
+          <Route path="showrooms/register" element={<ErrorBoundary><RequireAuth><RegisterShowroomPage /></RequireAuth></ErrorBoundary>} />
+          <Route path="showrooms/:slug" element={<ErrorBoundary><ShowroomProfilePage /></ErrorBoundary>} />
           <Route
             path="services"
             element={

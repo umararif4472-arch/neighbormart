@@ -63,6 +63,7 @@ const DEAL_LABELS: Record<NonNullable<AiSearchFilters['dealType']>, string> = {
   borrow: 'Borrow (free)',
   rent: 'Rent',
   sell: 'Buy',
+  purchase: 'Showroom purchase',
 }
 
 /**

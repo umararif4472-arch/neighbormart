@@ -15,12 +15,15 @@ import 'item.dart';
 ///   borrow — free, the original NeighborMart flow
 ///   rent   — paid per priceUnit (hour/day/week/month)
 ///   sell   — one fixed price
+///   purchase — a verified store/showroom buys the customer's own
+///              item/vehicle ("we purchase yours"); showroom-only,
+///              never offered to individual posters
 /// Arenas are always rent (booked by slot); the section experiences
 /// and booking rules arrive in Phase 5 — this phase defines the data.
 
 enum ListingSection { items, vehicles, properties, arenas }
 
-enum ListingType { borrow, rent, sell }
+enum ListingType { borrow, rent, sell, purchase }
 
 enum ListingStatus { active, reserved, rented, sold, paused, removed }
 
@@ -110,6 +113,14 @@ abstract class Listing {
   /// Lifetime view counter (owner dashboard stats).
   final int views;
 
+  /// Stores & Showrooms (additive): set only when a verified
+  /// showroom posted this listing. Absent/null = a normal individual
+  /// listing — every pre-showroom listing keeps working unchanged.
+  final String? showroomId;
+
+  /// Denormalized showroom name for the card badge (no extra read).
+  final String? showroomName;
+
   const Listing({
     required this.id,
     required this.ownerId,
@@ -126,6 +137,8 @@ abstract class Listing {
     required this.createdAt,
     required this.updatedAt,
     this.views = 0,
+    this.showroomId,
+    this.showroomName,
   });
 
   ListingSection get section;
@@ -183,6 +196,8 @@ class ItemListing extends Listing {
     required super.createdAt,
     required super.updatedAt,
     super.views,
+    super.showroomId,
+    super.showroomName,
     required this.details,
   });
 
@@ -241,6 +256,8 @@ class VehicleListing extends Listing {
     required super.createdAt,
     required super.updatedAt,
     super.views,
+    super.showroomId,
+    super.showroomName,
     required this.details,
   });
 
@@ -299,6 +316,8 @@ class PropertyListing extends Listing {
     required super.createdAt,
     required super.updatedAt,
     super.views,
+    super.showroomId,
+    super.showroomName,
     required this.details,
   });
 
@@ -380,6 +399,8 @@ class ArenaListing extends Listing {
     required super.createdAt,
     required super.updatedAt,
     super.views,
+    super.showroomId,
+    super.showroomName,
     required this.details,
   });
 
@@ -413,6 +434,8 @@ Listing listingWithStatus(Listing listing, ListingStatus status) {
         createdAt: l.createdAt,
         updatedAt: DateTime.now(),
         views: l.views,
+        showroomId: l.showroomId,
+        showroomName: l.showroomName,
         details: l.details,
       );
     case VehicleListing l:
@@ -432,6 +455,8 @@ Listing listingWithStatus(Listing listing, ListingStatus status) {
         createdAt: l.createdAt,
         updatedAt: DateTime.now(),
         views: l.views,
+        showroomId: l.showroomId,
+        showroomName: l.showroomName,
         details: l.details,
       );
     case PropertyListing l:
@@ -451,6 +476,8 @@ Listing listingWithStatus(Listing listing, ListingStatus status) {
         createdAt: l.createdAt,
         updatedAt: DateTime.now(),
         views: l.views,
+        showroomId: l.showroomId,
+        showroomName: l.showroomName,
         details: l.details,
       );
     case ArenaListing l:
@@ -470,12 +497,118 @@ Listing listingWithStatus(Listing listing, ListingStatus status) {
         createdAt: l.createdAt,
         updatedAt: DateTime.now(),
         views: l.views,
+        showroomId: l.showroomId,
+        showroomName: l.showroomName,
         details: l.details,
       );
   }
   // Unreachable: the switch is exhaustive over the sealed-by-convention
   // subclass set. Kept for the compiler.
   throw StateError('Unknown listing subtype: ${listing.runtimeType}');
+}
+
+/// Additive copy helper (Stores & Showrooms): copy a listing with a
+/// new status and/or showroom attribution, preserving every other
+/// field and the subclass details. [clearShowroom] detaches it back
+/// to a plain individual listing.
+extension ListingCopyWith on Listing {
+  Listing copyWith({
+    ListingStatus? status,
+    String? showroomId,
+    String? showroomName,
+    bool clearShowroom = false,
+  }) {
+    final nextId = clearShowroom ? null : (showroomId ?? this.showroomId);
+    final nextName = clearShowroom ? null : (showroomName ?? this.showroomName);
+    final nextStatus = status ?? this.status;
+    switch (this) {
+      case ItemListing l:
+        return ItemListing(
+          id: l.id,
+          ownerId: l.ownerId,
+          listingType: l.listingType,
+          title: l.title,
+          description: l.description,
+          price: l.price,
+          currency: l.currency,
+          priceUnit: l.priceUnit,
+          negotiable: l.negotiable,
+          photos: l.photos,
+          location: l.location,
+          status: nextStatus,
+          createdAt: l.createdAt,
+          updatedAt: DateTime.now(),
+          views: l.views,
+          showroomId: nextId,
+          showroomName: nextName,
+          details: l.details,
+        );
+      case VehicleListing l:
+        return VehicleListing(
+          id: l.id,
+          ownerId: l.ownerId,
+          listingType: l.listingType,
+          title: l.title,
+          description: l.description,
+          price: l.price,
+          currency: l.currency,
+          priceUnit: l.priceUnit,
+          negotiable: l.negotiable,
+          photos: l.photos,
+          location: l.location,
+          status: nextStatus,
+          createdAt: l.createdAt,
+          updatedAt: DateTime.now(),
+          views: l.views,
+          showroomId: nextId,
+          showroomName: nextName,
+          details: l.details,
+        );
+      case PropertyListing l:
+        return PropertyListing(
+          id: l.id,
+          ownerId: l.ownerId,
+          listingType: l.listingType,
+          title: l.title,
+          description: l.description,
+          price: l.price,
+          currency: l.currency,
+          priceUnit: l.priceUnit,
+          negotiable: l.negotiable,
+          photos: l.photos,
+          location: l.location,
+          status: nextStatus,
+          createdAt: l.createdAt,
+          updatedAt: DateTime.now(),
+          views: l.views,
+          showroomId: nextId,
+          showroomName: nextName,
+          details: l.details,
+        );
+      case ArenaListing l:
+        return ArenaListing(
+          id: l.id,
+          ownerId: l.ownerId,
+          listingType: l.listingType,
+          title: l.title,
+          description: l.description,
+          price: l.price,
+          currency: l.currency,
+          priceUnit: l.priceUnit,
+          negotiable: l.negotiable,
+          photos: l.photos,
+          location: l.location,
+          status: nextStatus,
+          createdAt: l.createdAt,
+          updatedAt: DateTime.now(),
+          views: l.views,
+          showroomId: nextId,
+          showroomName: nextName,
+          details: l.details,
+        );
+    }
+    throw StateError('Unknown listing subtype: $runtimeType');
+  }
 }
 
 /// Project an items-section [Listing] onto the legacy [Item] model so
@@ -528,8 +661,15 @@ extension ListingFirestoreMap on Listing {
     );
     final details = map['details'] as Map<String, dynamic>? ?? const {};
 
-    ListingType type() =>
-        ListingType.values.byName(map['listingType'] as String? ?? 'borrow');
+    ListingType type() {
+      // Tolerant: an unknown future deal kind must never crash browse.
+      final raw = map['listingType'] as String? ?? 'borrow';
+      for (final v in ListingType.values) {
+        if (v.name == raw) return v;
+      }
+      return ListingType.borrow;
+    }
+
     PriceUnit unit() =>
         PriceUnit.values.byName(map['priceUnit'] as String? ?? 'fixed');
     ListingStatus status() =>
@@ -559,6 +699,8 @@ extension ListingFirestoreMap on Listing {
           createdAt: created(),
           updatedAt: updated(),
           views: (map['views'] as num?)?.toInt() ?? 0,
+          showroomId: map['showroomId'] as String?,
+          showroomName: map['showroomName'] as String?,
           details: VehicleDetails(
             make: details['make'] as String? ?? '',
             model: details['model'] as String? ?? '',
@@ -592,6 +734,8 @@ extension ListingFirestoreMap on Listing {
           createdAt: created(),
           updatedAt: updated(),
           views: (map['views'] as num?)?.toInt() ?? 0,
+          showroomId: map['showroomId'] as String?,
+          showroomName: map['showroomName'] as String?,
           details: PropertyDetails(
             propertyType: PropertyType.values.byName(
               details['propertyType'] as String? ?? 'house',
@@ -634,6 +778,8 @@ extension ListingFirestoreMap on Listing {
           createdAt: created(),
           updatedAt: updated(),
           views: (map['views'] as num?)?.toInt() ?? 0,
+          showroomId: map['showroomId'] as String?,
+          showroomName: map['showroomName'] as String?,
           details: ArenaDetails(
             sportTypes: (details['sportTypes'] as List<dynamic>? ?? const [])
                 .cast<String>(),
@@ -674,6 +820,8 @@ extension ListingFirestoreMap on Listing {
           createdAt: created(),
           updatedAt: updated(),
           views: (map['views'] as num?)?.toInt() ?? 0,
+          showroomId: map['showroomId'] as String?,
+          showroomName: map['showroomName'] as String?,
           details: ItemListingDetails(
             category: details['category'] as String? ?? 'Other',
             condition: details['condition'] as String? ?? '',

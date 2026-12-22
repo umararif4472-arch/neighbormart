@@ -118,6 +118,8 @@ export interface CreateListingInput {
   negotiable: boolean
   photos: string[]
   details: ItemListing['details'] | VehicleDetails | PropertyDetails | ArenaDetails
+  showroomId?: string
+  showroomName?: string
 }
 
 const MAX_PRICE = 500_000_000
@@ -141,6 +143,9 @@ export function validateCreateListingInput(input: CreateListingInput): Record<st
     sanitizeMultiline(input.description, 2000).length > 1000
   ) {
     errors.description = 'Description must be 10–1000 characters.'
+  }
+  if (input.listingType === 'purchase' && !input.showroomId) {
+    errors.listingType = 'Purchase listings are only for verified stores & showrooms.'
   }
   if (input.section === 'arenas' && input.listingType !== 'rent') {
     errors.listingType = 'Arenas are always rented by the slot.'

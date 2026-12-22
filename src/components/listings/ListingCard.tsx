@@ -103,6 +103,9 @@ export function ListingCard({
           {listing.title}
         </Link>
         <p className="text-xs font-medium text-bark-light">{subtitle(listing)}</p>
+        {listing.showroomName && (
+          <Link to={`/showrooms/${listing.showroomId}`} className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 dark:bg-amber-900/50 dark:text-amber-100">🏬 {listing.showroomName}{listing.listingType === 'purchase' ? ' · We purchase' : ''}</Link>
+        )}
 
         <div className="mt-auto flex items-center justify-between gap-2 pt-1">
           {owner ? (

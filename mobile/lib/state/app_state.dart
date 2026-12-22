@@ -1017,7 +1017,10 @@ class AppState extends ChangeNotifier {
           return 'That slot was just booked — pick another one.';
         }
       }
-    } else if (listing.listingType == ListingType.sell) {
+    } else if (listing.listingType == ListingType.sell ||
+        listing.listingType == ListingType.purchase) {
+      // Purchase (showroom buys yours): the customer names their
+      // asking price, exactly like a sell offer in reverse.
       final offer = offerAmount ?? listing.price;
       if (offer <= 0) return 'Enter an offer above Rs 0.';
       if (!listing.negotiable && offer != listing.price) {
@@ -1043,7 +1046,9 @@ class AppState extends ChangeNotifier {
       period: period,
       note: note.trim(),
       status: 'pending',
-      offerAmount: listing.listingType == ListingType.sell
+      offerAmount:
+          (listing.listingType == ListingType.sell ||
+              listing.listingType == ListingType.purchase)
           ? (offerAmount ?? listing.price)
           : null,
       slot: slot,
@@ -1681,6 +1686,8 @@ class AppState extends ChangeNotifier {
           createdAt: old.createdAt,
           updatedAt: DateTime.now(),
           views: old.views,
+          showroomId: old.showroomId,
+          showroomName: old.showroomName,
           details: ItemListingDetails(
             category: updated.category,
             condition: updated.condition,

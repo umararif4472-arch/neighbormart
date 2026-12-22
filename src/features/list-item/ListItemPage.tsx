@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import type { Listing, ListingSection, ListingType, PriceUnit } from '@/types'
 import { ITEM_CATEGORIES, LISTING_SECTIONS, PROPERTY_TYPES } from '@/types'
@@ -15,6 +15,8 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { ListingCard } from '@/components/listings/ListingCard'
 import { CheckIcon, ChevronLeftIcon } from '@/components/icons'
 import { PhotoUploader } from './PhotoUploader'
+import { fetchOwnShowroom } from '@/services/showrooms'
+import type { Showroom } from '@/types'
 import {
   LIST_ITEM_STEPS,
   PHOTO_LIMITS,
@@ -49,10 +51,12 @@ export function ListItemPage() {
   const [pendingUploads, setPendingUploads] = useState(0)
   /** True once the AI camera has pre-filled fields (condition hint). */
   const [aiApplied, setAiApplied] = useState(false)
+  const [ownShowroom, setOwnShowroom] = useState<Showroom | null>(null)
 
   const step = LIST_ITEM_STEPS[form.stepIndex]
   const draft = form.draft
   const owner = state.currentUser
+  useEffect(() => { if (owner) void fetchOwnShowroom(owner.id).then(setOwnShowroom) }, [owner?.id])
 
   function setField(field: DraftField, value: ListItemDraft[DraftField]) {
     dispatchForm({ type: 'field', field, value })
@@ -205,6 +209,7 @@ export function ListItemPage() {
             errors={form.errors}
             showErrors={form.showErrors}
             setField={setField}
+            ownShowroom={ownShowroom}
           />
         )}
         {form.stepIndex === 1 && (
@@ -303,9 +308,10 @@ const DEAL_LABEL: Record<ListingType, string> = {
   borrow: 'Borrow — free',
   rent: 'Rent — paid per period',
   sell: 'Sell — one price',
+  purchase: 'Purchase — we buy yours',
 }
 
-function SectionStep({ draft, errors, showErrors, setField }: StepProps) {
+function SectionStep({ draft, errors, showErrors, setField, ownShowroom }: StepProps & { ownShowroom?: Showroom | null }) {
   return (
     <div className="flex flex-col gap-4">
       <h2 className="font-display text-lg font-bold text-bark">What are you listing?</h2>
@@ -332,8 +338,17 @@ function SectionStep({ draft, errors, showErrors, setField }: StepProps) {
         ))}
       </div>
 
+      {ownShowroom?.status === 'verified' ? (
+        <label className="flex items-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-bark dark:bg-amber-900/30">
+          <input type="checkbox" checked={draft.postAsShowroom} className="h-4 w-4 accent-terracotta-600"
+            onChange={(e) => { setField('postAsShowroom', e.target.checked); setField('showroomId', ownShowroom.id); setField('showroomName', ownShowroom.name) }} />
+          🏬 Post as my showroom: {ownShowroom.name} (unchecked = individual, as before)
+        </label>
+      ) : (
+        <p className="text-xs text-bark-light">Have a store or showroom? <Link to="/showrooms/register" className="font-bold text-terracotta-700 dark:text-terracotta-300 underline">Register it</Link> to post under your brand. Individual posting stays as before.</p>
+      )}
       <div className="flex flex-wrap gap-2" role="group" aria-label="Deal type">
-        {dealTypesFor(draft.section).map((type) => (
+        {[...dealTypesFor(draft.section), ...(draft.postAsShowroom && draft.section !== 'arenas' ? ['purchase' as const] : [])].map((type) => (
           <button
             key={type}
             type="button"

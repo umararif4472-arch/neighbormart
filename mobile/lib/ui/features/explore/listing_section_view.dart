@@ -27,6 +27,12 @@ const Map<ListingSection, String> kSectionLabel = {
 
 String listingPriceLabel(Listing listing) {
   if (listing.listingType == ListingType.borrow) return 'Free to borrow';
+  if (listing.listingType == ListingType.purchase) {
+    // A showroom buying the customer's own item/vehicle.
+    return listing.price > 0
+        ? 'We purchase yours · up to ${formatRs(listing.price)}'
+        : 'We purchase yours';
+  }
   if (listing.listingType == ListingType.sell) {
     return formatRs(listing.price) +
         (listing.negotiable ? ' · negotiable' : '');
@@ -45,6 +51,7 @@ String listingTypeLabel(Listing listing) => switch (listing.listingType) {
   ListingType.borrow => 'Borrow',
   ListingType.rent => 'Rent',
   ListingType.sell => 'For sale',
+  ListingType.purchase => 'Purchase',
 };
 
 String listingStatusLabel(ListingStatus status) => switch (status) {
@@ -123,6 +130,32 @@ class ListingCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
+                    if (listing.showroomName != null &&
+                        listing.showroomName!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.storefront_outlined,
+                            size: 14,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              listing.showroomName!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

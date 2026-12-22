@@ -33,6 +33,8 @@ import { formatMoney, formatPrice } from '@/utils/money'
 import { buildTrustHistory, calculateTrustScore } from '@/utils/trustScore'
 import { cn } from '@/utils/cn'
 import { GlassOverview } from './GlassOverview'
+import { fetchPendingShowrooms, setShowroomStatus } from '@/services/showrooms'
+import type { Showroom } from '@/types'
 
 /**
  * Admin panel (Phase 9) — /admin, admins only. The guard here is UX;
@@ -44,7 +46,7 @@ import { GlassOverview } from './GlassOverview'
  * (suspend/delete), Admins (add/remove, last admin protected), Audit.
  */
 
-type TabId = 'overview' | 'reports' | 'listings' | 'users' | 'bookings' | 'admins' | 'audit'
+type TabId = 'overview' | 'reports' | 'listings' | 'users' | 'bookings' | 'showrooms' | 'admins' | 'audit'
 
 const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'overview', label: 'Overview' },
@@ -52,6 +54,7 @@ const TABS: Array<{ id: TabId; label: string }> = [
   { id: 'listings', label: 'Listings' },
   { id: 'users', label: 'Users' },
   { id: 'bookings', label: 'Service bookings' },
+  { id: 'showrooms', label: 'Showrooms' },
   { id: 'admins', label: 'Admins' },
   { id: 'audit', label: 'Audit log' },
 ]
@@ -127,6 +130,7 @@ export function AdminPage() {
       {tab === 'listings' && <ListingsTab actorId={user.id} />}
       {tab === 'users' && <UsersTab actorId={user.id} />}
       {tab === 'bookings' && <ServiceBookingsTab actorId={user.id} />}
+      {tab === 'showrooms' && <ShowroomsTab />}
       {tab === 'admins' && <AdminsTab actorId={user.id} />}
       {tab === 'audit' && <AuditTab actorId={user.id} />}
     </div>
@@ -976,4 +980,20 @@ function ServiceBookingsTab({ actorId }: { actorId: string }) {
       )}
     </TabShell>
   )
+}
+
+/* ---------------- Showrooms verification queue (additive) ---------------- */
+function ShowroomsTab() {
+  const { data, error, loading, reload } = useAdminData<Showroom[]>(() => fetchPendingShowrooms(), [])
+  const act = async (id: string, status: 'verified' | 'suspended') => { await setShowroomStatus(id, status); reload() }
+  return <TabShell loading={loading} error={error}>
+    {!data?.length ? <EmptyState emoji="🏬" title="No pending showrooms" message="New store registrations will appear here for verification."/> :
+    <div className="flex flex-col gap-3">{data.map(s => <article key={s.id} className="rounded-3xl border border-bark/10 bg-surface p-4 shadow-sm">
+      <h3 className="font-display font-bold text-bark">{s.name}</h3>
+      <p className="text-sm text-bark-light">{s.brand} · {s.businessType} · {s.area}, {s.city} · {s.phone} {s.whatsapp}</p>
+      <p className="mt-1 text-sm text-bark-light">{s.about}</p>
+      <div className="mt-3 flex gap-2"><Button size="sm" onClick={() => void act(s.id,'verified')}>Verify showroom</Button>
+      <Button size="sm" variant="secondary" onClick={() => void act(s.id,'suspended')}>Suspend</Button></div>
+    </article>)}</div>}
+  </TabShell>
 }

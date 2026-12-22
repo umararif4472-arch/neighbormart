@@ -14,6 +14,7 @@ import 'features/explore/smart_search_screen.dart';
 import 'features/list_item/list_item_screen.dart';
 import 'features/profile/manage_items_screen.dart';
 import 'features/services/services_screen.dart';
+import 'features/showrooms/showrooms_screen.dart';
 import 'features/profile/settings_screen.dart';
 import 'features/trust/trust_explainer_screen.dart';
 
@@ -259,6 +260,15 @@ class AppDrawer extends StatelessWidget {
               selected: false,
               activeTint: activeTint,
               onTap: () => _push(context, const ManageItemsScreen()),
+            ),
+            _DrawerRow(
+              key: const ValueKey('drawer-showrooms'),
+              icon: Icons.storefront_outlined,
+              selectedIcon: Icons.storefront,
+              label: 'Stores & Showrooms',
+              selected: false,
+              activeTint: activeTint,
+              onTap: () => _push(context, const ShowroomsScreen()),
             ),
             const _GroupLabel('AI & Services'),
             _DrawerRow(

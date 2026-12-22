@@ -112,6 +112,8 @@ List<RelaxationStep> planRelaxation(AiSearchFilters filters) {
             'Nothing for rent matched — showing all deal types.',
           ListingType.sell =>
             'Nothing for sale matched — showing all deal types.',
+          ListingType.purchase =>
+            'No showroom purchase offers matched — showing all deal types.',
         },
       ),
     );
