@@ -263,6 +263,7 @@ export async function createListing(input: CreateListingInput): Promise<Listing>
     priceUnit: input.listingType === 'borrow' ? ('fixed' as const) : input.priceUnit,
     negotiable: input.listingType === 'sell' || input.listingType === 'purchase' ? input.negotiable : false,
     ...(input.showroomId ? { showroomId: input.showroomId, showroomName: input.showroomName } : {}),
+    ...(input.requirements ? { requirements: input.requirements } : {}),
     photos: input.photos.filter((url) => url.trim().length > 0),
     location: { ...owner.homeLocation, city: owner.city, area: owner.neighborhood },
     status: 'active' as const,

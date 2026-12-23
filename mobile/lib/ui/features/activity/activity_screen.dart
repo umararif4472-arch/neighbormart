@@ -12,6 +12,7 @@ import '../../app_drawer.dart';
 import '../explore/listing_section_view.dart';
 import '../messages/chat_screen.dart';
 import '../profile/user_profile_screen.dart';
+import '../terms/terms_widgets.dart';
 import 'report_issue_sheet.dart';
 import 'review_sheet.dart';
 
@@ -263,6 +264,16 @@ class _RequestCard extends StatelessWidget {
                     style: const TextStyle(fontStyle: FontStyle.italic),
                   ),
                 ),
+              // Terms & Requirements: accepted time + frozen
+              // checklist (+ verify-before-handover warning for the
+              // owner). Legacy borrow/rent requests say plainly that
+              // no acceptance was recorded; sell offers (offerAmount)
+              // and arena slots are exempt and show nothing.
+              if (request.termsSnapshot != null ||
+                  (isLending &&
+                      request.offerAmount == null &&
+                      request.slot == null))
+                RequestTermsCard(request: request, isLending: isLending),
               if (overlaps.isNotEmpty)
                 Container(
                   margin: const EdgeInsets.only(top: 10),

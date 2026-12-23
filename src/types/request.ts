@@ -1,4 +1,5 @@
 import type { ISODateString } from './common'
+import type { ListingRequirements } from './listing'
 
 /**
  * Request lifecycle statuses (see utils/requestLifecycle.ts for the machine):
@@ -71,6 +72,19 @@ export interface BorrowRequest {
   returnedAt: ISODateString | null
   /** Set when a participant reports a problem (never returned, damaged…). */
   issue?: IssueReport | null
+  /** Terms & Requirements snapshot agreed by borrower/renter (borrow/rent).
+      Only requirement keys/amounts/dates — never document images. */
+  termsSnapshot?: TermsSnapshot | null
+  termsAcceptedAt?: ISODateString | null
+  termsVersion?: number | null
+}
+
+export interface TermsSnapshot {
+  requirements: ListingRequirements
+  priceTotal: number | null
+  deposit: number | null
+  pickupAt: ISODateString
+  returnBy: ISODateString
 }
 
 /**

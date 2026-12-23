@@ -1,5 +1,6 @@
 import 'user.dart';
 import 'item.dart';
+import 'terms.dart';
 
 /// The unified Listing model (Phase 2) — one type for everything posted
 /// on NeighborMart, replacing the borrow-only [Item] as the data model
@@ -121,6 +122,19 @@ abstract class Listing {
   /// Denormalized showroom name for the card badge (no extra read).
   final String? showroomName;
 
+  /// Terms & Requirements (additive): the owner's pickup checklist
+  /// for borrow/rent listings. Null on sell/purchase/arena listings
+  /// and on legacy listings posted before the feature — borrowers
+  /// then see the compulsory defaults (see
+  /// [ListingRequirements.defaults]).
+  final ListingRequirements? requirements;
+
+  /// True once the owner ticked the acknowledgement that they will
+  /// physically verify the ticked requirements before handover and
+  /// that NeighborMart is only the platform. Stored on the listing
+  /// as `ownerAcknowledged`.
+  final bool ownerAcknowledged;
+
   const Listing({
     required this.id,
     required this.ownerId,
@@ -139,9 +153,56 @@ abstract class Listing {
     this.views = 0,
     this.showroomId,
     this.showroomName,
+    this.requirements,
+    this.ownerAcknowledged = false,
   });
 
   ListingSection get section;
+
+  /// Terms & Requirements apply to borrow/rent only — never to
+  /// sell/purchase, and arenas (always rent by slot) are exempt.
+  bool get termsRequired =>
+      section != ListingSection.arenas &&
+      (listingType == ListingType.borrow || listingType == ListingType.rent);
+
+  /// A vehicle the borrower drives themselves: driving licence is
+  /// compulsory. With-driver vehicles and other sections: no.
+  bool get isSelfDriveVehicle =>
+      this is VehicleListing && !(this as VehicleListing).details.withDriver;
+
+  /// The checklist the borrower must satisfy: the owner's stored
+  /// requirements (or the compulsory defaults for a legacy listing)
+  /// with the locked rows forced on.
+  ListingRequirements get effectiveRequirements =>
+      (requirements ?? const ListingRequirements()).effective(
+        selfDriveVehicle: isSelfDriveVehicle,
+      );
+
+  /// Total price for [start]..[end] (inclusive) in PKR, for the
+  /// terms sheet + snapshot. Borrow/free = 0; rent scales by
+  /// priceUnit (hourly rent over date-only periods charges full
+  /// days, matching how periods are picked).
+  int priceTotalFor(DateTime start, DateTime end) {
+    if (listingType == ListingType.borrow || price <= 0) return 0;
+    final days = termsPeriodDays(start, end);
+    return switch (priceUnit) {
+      PriceUnit.hour => price * 24 * days,
+      PriceUnit.day => price * days,
+      PriceUnit.week => price * ((days + 6) ~/ 7),
+      PriceUnit.month => price * ((days + 29) ~/ 30),
+      PriceUnit.fixed => price,
+    };
+  }
+
+  /// Refundable cash deposit due at pickup: the requirements amount
+  /// wins; an items listing's legacy depositAmount is the fallback.
+  int get termsDeposit {
+    final req = effectiveRequirements.securityDeposit;
+    if (req > 0) return req;
+    final self = this;
+    if (self is ItemListing) return self.details.depositAmount ?? 0;
+    return 0;
+  }
 
   /// True when the listing shows in browse results (mirrors web
   /// isListingVisible: everything except paused and removed — rented
@@ -198,6 +259,8 @@ class ItemListing extends Listing {
     super.views,
     super.showroomId,
     super.showroomName,
+    super.requirements,
+    super.ownerAcknowledged,
     required this.details,
   });
 
@@ -258,6 +321,8 @@ class VehicleListing extends Listing {
     super.views,
     super.showroomId,
     super.showroomName,
+    super.requirements,
+    super.ownerAcknowledged,
     required this.details,
   });
 
@@ -318,6 +383,8 @@ class PropertyListing extends Listing {
     super.views,
     super.showroomId,
     super.showroomName,
+    super.requirements,
+    super.ownerAcknowledged,
     required this.details,
   });
 
@@ -401,6 +468,8 @@ class ArenaListing extends Listing {
     super.views,
     super.showroomId,
     super.showroomName,
+    super.requirements,
+    super.ownerAcknowledged,
     required this.details,
   });
 
@@ -436,6 +505,8 @@ Listing listingWithStatus(Listing listing, ListingStatus status) {
         views: l.views,
         showroomId: l.showroomId,
         showroomName: l.showroomName,
+        requirements: l.requirements,
+        ownerAcknowledged: l.ownerAcknowledged,
         details: l.details,
       );
     case VehicleListing l:
@@ -457,6 +528,8 @@ Listing listingWithStatus(Listing listing, ListingStatus status) {
         views: l.views,
         showroomId: l.showroomId,
         showroomName: l.showroomName,
+        requirements: l.requirements,
+        ownerAcknowledged: l.ownerAcknowledged,
         details: l.details,
       );
     case PropertyListing l:
@@ -478,6 +551,8 @@ Listing listingWithStatus(Listing listing, ListingStatus status) {
         views: l.views,
         showroomId: l.showroomId,
         showroomName: l.showroomName,
+        requirements: l.requirements,
+        ownerAcknowledged: l.ownerAcknowledged,
         details: l.details,
       );
     case ArenaListing l:
@@ -499,6 +574,8 @@ Listing listingWithStatus(Listing listing, ListingStatus status) {
         views: l.views,
         showroomId: l.showroomId,
         showroomName: l.showroomName,
+        requirements: l.requirements,
+        ownerAcknowledged: l.ownerAcknowledged,
         details: l.details,
       );
   }
@@ -517,6 +594,8 @@ extension ListingCopyWith on Listing {
     String? showroomId,
     String? showroomName,
     bool clearShowroom = false,
+    ListingRequirements? requirements,
+    bool? ownerAcknowledged,
   }) {
     final nextId = clearShowroom ? null : (showroomId ?? this.showroomId);
     final nextName = clearShowroom ? null : (showroomName ?? this.showroomName);
@@ -541,6 +620,8 @@ extension ListingCopyWith on Listing {
           views: l.views,
           showroomId: nextId,
           showroomName: nextName,
+          requirements: requirements ?? l.requirements,
+          ownerAcknowledged: ownerAcknowledged ?? l.ownerAcknowledged,
           details: l.details,
         );
       case VehicleListing l:
@@ -562,6 +643,8 @@ extension ListingCopyWith on Listing {
           views: l.views,
           showroomId: nextId,
           showroomName: nextName,
+          requirements: requirements ?? l.requirements,
+          ownerAcknowledged: ownerAcknowledged ?? l.ownerAcknowledged,
           details: l.details,
         );
       case PropertyListing l:
@@ -583,6 +666,8 @@ extension ListingCopyWith on Listing {
           views: l.views,
           showroomId: nextId,
           showroomName: nextName,
+          requirements: requirements ?? l.requirements,
+          ownerAcknowledged: ownerAcknowledged ?? l.ownerAcknowledged,
           details: l.details,
         );
       case ArenaListing l:
@@ -604,6 +689,8 @@ extension ListingCopyWith on Listing {
           views: l.views,
           showroomId: nextId,
           showroomName: nextName,
+          requirements: requirements ?? l.requirements,
+          ownerAcknowledged: ownerAcknowledged ?? l.ownerAcknowledged,
           details: l.details,
         );
     }
@@ -638,6 +725,8 @@ Item itemFromListing(ItemListing listing) {
       pickupInstructions: d.pickupInstructions,
     ),
     createdAt: listing.createdAt,
+    requirements: listing.requirements,
+    ownerAcknowledged: listing.ownerAcknowledged,
   );
 }
 
@@ -680,6 +769,13 @@ extension ListingFirestoreMap on Listing {
         DateTime.tryParse(map['createdAt'] as String? ?? '') ?? DateTime.now();
     DateTime updated() =>
         DateTime.tryParse(map['updatedAt'] as String? ?? '') ?? created();
+    // Terms & Requirements (additive, optional on the doc).
+    final requirements = ListingRequirements.fromMap(map['requirements']);
+    final ownerAcknowledged =
+        map['ownerAcknowledged'] as bool? ??
+        (map['requirements'] is Map
+            ? (map['requirements'] as Map)['ownerAcknowledged'] as bool? ?? false
+            : false);
 
     switch (map['section'] as String? ?? 'items') {
       case 'vehicles':
@@ -701,6 +797,8 @@ extension ListingFirestoreMap on Listing {
           views: (map['views'] as num?)?.toInt() ?? 0,
           showroomId: map['showroomId'] as String?,
           showroomName: map['showroomName'] as String?,
+          requirements: requirements,
+          ownerAcknowledged: ownerAcknowledged,
           details: VehicleDetails(
             make: details['make'] as String? ?? '',
             model: details['model'] as String? ?? '',
@@ -736,6 +834,8 @@ extension ListingFirestoreMap on Listing {
           views: (map['views'] as num?)?.toInt() ?? 0,
           showroomId: map['showroomId'] as String?,
           showroomName: map['showroomName'] as String?,
+          requirements: requirements,
+          ownerAcknowledged: ownerAcknowledged,
           details: PropertyDetails(
             propertyType: PropertyType.values.byName(
               details['propertyType'] as String? ?? 'house',
@@ -780,6 +880,8 @@ extension ListingFirestoreMap on Listing {
           views: (map['views'] as num?)?.toInt() ?? 0,
           showroomId: map['showroomId'] as String?,
           showroomName: map['showroomName'] as String?,
+          requirements: requirements,
+          ownerAcknowledged: ownerAcknowledged,
           details: ArenaDetails(
             sportTypes: (details['sportTypes'] as List<dynamic>? ?? const [])
                 .cast<String>(),
@@ -822,6 +924,8 @@ extension ListingFirestoreMap on Listing {
           views: (map['views'] as num?)?.toInt() ?? 0,
           showroomId: map['showroomId'] as String?,
           showroomName: map['showroomName'] as String?,
+          requirements: requirements,
+          ownerAcknowledged: ownerAcknowledged,
           details: ItemListingDetails(
             category: details['category'] as String? ?? 'Other',
             condition: details['condition'] as String? ?? '',

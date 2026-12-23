@@ -116,6 +116,45 @@ service cloud.firestore {
         || get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('suspended', false) != true;
     }
 
+    // Terms & Requirements (compulsory borrow/rent): CNIC copy + original
+    // CNIC always, driving licence for self-drive vehicles, owner ack.
+    // Sell/purchase/arena listings are unchanged. Old listings are not
+    // re-validated (create-only check).
+    function requirementsValid(data) {
+      return !(data.get('listingType', '') in ['borrow', 'rent']
+          && data.get('section', '') != 'arenas')
+        || ('requirements' in data
+          && data.requirements is map
+          && data.requirements.get('cnicCopy', false) == true
+          && data.requirements.get('originalCnic', false) == true
+          && data.requirements.get('ownerAcknowledged', false) == true
+          && (data.get('section', '') != 'vehicles'
+            || data.get('details', {}).get('withDriver', false) == true
+            || data.requirements.get('drivingLicence', false) == true)
+          && (data.requirements.get('securityDeposit', null) == null
+            || (data.requirements.securityDeposit is number
+              && data.requirements.securityDeposit >= 0
+              && data.requirements.securityDeposit <= 5000000)));
+    }
+
+    // Borrow/rent requests must carry the agreed terms snapshot +
+    // acceptance stamp. Sell/purchase/arena requests unchanged.
+    function termsAcceptedOk(data) {
+      let listing = get(/databases/$(database)/documents/listings/$(data.listingId)).data;
+      return !(listing.get('listingType', '') in ['borrow', 'rent']
+          && listing.get('section', '') != 'arenas')
+        || (data.get('termsVersion', 0) == 1
+          && data.get('termsAcceptedAt', '') is string
+          && data.termsAcceptedAt.size() > 0
+          && 'termsSnapshot' in data
+          && data.termsSnapshot is map
+          && data.termsSnapshot.get('requirements', {}).get('cnicCopy', false) == true
+          && data.termsSnapshot.get('requirements', {}).get('originalCnic', false) == true
+          && (listing.get('section', '') != 'vehicles'
+            || listing.get('details', {}).get('withDriver', false) == true
+            || data.termsSnapshot.get('requirements', {}).get('drivingLicence', false) == true));
+    }
+
     // Phase 8 rate limits. The client bumps a counter doc
     // (rateLimits/{uid}) BEFORE creating, binding it to the new doc's
     // id. A create is allowed only when the counter names THIS doc and
@@ -261,6 +300,7 @@ service cloud.firestore {
         && request.resource.data.status == 'active'
         && photosValid(request.resource.data)
         && listingQuotaOk(listingId)
+        && requirementsValid(request.resource.data)
         // Stores & Showrooms (additive): no showroomId = individual, as before.
         // With showroomId, it must be the creator's own VERIFIED showroom;
         // 'purchase' deal type only for verified showrooms.
@@ -313,7 +353,8 @@ service cloud.firestore {
         && notSuspended()
         && request.resource.data.borrowerId == request.auth.uid
         && request.resource.data.ownerId != request.auth.uid
-        && request.resource.data.status == 'pending';
+        && request.resource.data.status == 'pending'
+        && termsAcceptedOk(request.resource.data);
       allow update: if signedIn()
         && (resource.data.borrowerId == request.auth.uid
           || resource.data.ownerId == request.auth.uid)

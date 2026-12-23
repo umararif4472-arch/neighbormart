@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/Button'
 import { TextField, TextAreaField } from '@/components/ui/Field'
 import { Avatar } from '@/components/ui/Avatar'
 import { CheckIcon } from '@/components/icons'
+import { TermsRequirementsBox } from './TermsRequirementsBox'
+import { requiresTerms } from '@/utils/requirements'
 
 export interface RequestBorrowModalProps {
   listing: ItemListing
@@ -42,6 +44,7 @@ export function RequestBorrowModal({ listing, owner, open, onClose }: RequestBor
   const [sending, setSending] = useState(false)
   const [serviceError, setServiceError] = useState<string | null>(null)
   const [success, setSuccess] = useState<BorrowRequest | null>(null)
+  const [termsAgreed, setTermsAgreed] = useState(false)
 
   // Reset local form state each time the modal opens.
   const [lastOpen, setLastOpen] = useState(open)
@@ -55,6 +58,7 @@ export function RequestBorrowModal({ listing, owner, open, onClose }: RequestBor
       setSending(false)
       setServiceError(null)
       setSuccess(null)
+      setTermsAgreed(false)
     }
   }
 
@@ -72,6 +76,7 @@ export function RequestBorrowModal({ listing, owner, open, onClose }: RequestBor
     setServiceError(null)
 
     if (!validation.valid || noteError) return
+    if (requiresTerms(listing) && !termsAgreed) return
     if (!currentUser) return
 
     const startIso = dateInputToIso(startInput)
@@ -85,6 +90,7 @@ export function RequestBorrowModal({ listing, owner, open, onClose }: RequestBor
         borrowerId: currentUser.id,
         period: { start: startIso, end: endIso },
         note,
+        termsAccepted: termsAgreed,
       })
       setSuccess(request)
     } catch (error) {
@@ -147,6 +153,16 @@ export function RequestBorrowModal({ listing, owner, open, onClose }: RequestBor
             error={noteError}
             hint={`${note.length}/500 — optional, but neighborly.`}
           />
+
+          {requiresTerms(listing) && (
+            <TermsRequirementsBox
+              listing={listing}
+              priceTotal={listing.listingType === 'rent' && durationDays ? durationDays * listing.price : 0}
+              agreed={termsAgreed}
+              onAgreedChange={setTermsAgreed}
+              error={submitted && !termsAgreed ? 'Please tick I agree to the Terms & Requirements.' : undefined}
+            />
+          )}
 
           {serviceError && (
             <p

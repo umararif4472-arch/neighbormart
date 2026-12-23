@@ -753,7 +753,63 @@ function DetailsStep({
           </fieldset>
         </>
       )}
+      {draft.section !== 'arenas' && (draft.listingType === 'borrow' || draft.listingType === 'rent') && (
+        <RequirementsSection draft={draft} errors={errors} showErrors={showErrors} setField={setField} />
+      )}
     </div>
+  )
+}
+
+/** Compulsory Terms & Requirements for borrow/rent posts. */
+function RequirementsSection({ draft, errors, showErrors, setField }: StepProps) {
+  const locked = (label: string) => (
+    <label className="flex items-start gap-2 text-sm font-medium text-bark">
+      <input type="checkbox" checked disabled className="mt-0.5 h-4 w-4 accent-terracotta-600" />
+      <span>{label} <span className="font-bold text-terracotta-700 dark:text-terracotta-300">(compulsory)</span></span>
+    </label>
+  )
+  const toggle = (field: DraftField, label: string) => (
+    <label className="flex items-start gap-2 text-sm font-medium text-bark">
+      <input type="checkbox" checked={Boolean(draft[field])} className="mt-0.5 h-4 w-4 accent-terracotta-600"
+        onChange={(e) => setField(field, e.target.checked)} />
+      <span>{label}</span>
+    </label>
+  )
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-3xl border border-terracotta-200 dark:border-terracotta-900 bg-terracotta-50/60 dark:bg-terracotta-900/30 p-4">
+      <legend className="px-1 font-display text-base font-bold text-bark">Terms &amp; Requirements — compulsory</legend>
+      <p className="text-xs leading-relaxed text-bark-light">
+        Borrower/renter must agree to these before sending a request and bring them at pickup.
+        Documents are checked by you physically — NeighborMart never uploads or stores CNIC/licence images.
+      </p>
+      {locked('CNIC copy (photocopy stays with you till return)')}
+      {locked('Original CNIC shown at pickup')}
+      {draft.section === 'vehicles' && !draft.withDriver && locked('Valid driving licence (self-drive)')}
+      {toggle('reqSecurityCheque', 'Security cheque (returned on safe return)')}
+      {toggle('reqUtilityBill', 'Utility bill / address proof')}
+      {toggle('reqGuarantor', 'Guarantor / reference (name + mobile at pickup)')}
+      {draft.section !== 'items' && (
+        <TextField label="Security cash deposit (Rs, optional)" type="number" min={0} max={5000000}
+          placeholder="0" hint="Refunded on safe return. Collected by you at pickup."
+          value={draft.reqSecurityDeposit}
+          onChange={(e) => setField('reqSecurityDeposit', e.target.value === '' ? '' : Number(e.target.value))}
+          error={fieldError(errors, showErrors, 'reqSecurityDeposit')} />
+      )}
+      <label className="flex items-start gap-2 rounded-2xl bg-surface p-3 text-sm font-medium text-bark">
+        <input type="checkbox" checked={draft.reqOwnerAck} className="mt-0.5 h-4 w-4 accent-terracotta-600"
+          onChange={(e) => setField('reqOwnerAck', e.target.checked)} />
+        <span>
+          I will verify the ticked documents/security physically before handover and I am
+          responsible for that check. NeighborMart is only a platform and is not responsible
+          for loss, damage, fraud or disputes between users.
+        </span>
+      </label>
+      {fieldError(errors, showErrors, 'reqOwnerAck') && (
+        <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
+          {fieldError(errors, showErrors, 'reqOwnerAck')}
+        </p>
+      )}
+    </fieldset>
   )
 }
 

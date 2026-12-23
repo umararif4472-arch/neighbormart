@@ -1,6 +1,7 @@
 import type {
   ArenaDetails,
   ItemListing,
+  ListingRequirements,
   ListingSection,
   ListingType,
   PriceUnit,
@@ -120,6 +121,7 @@ export interface CreateListingInput {
   details: ItemListing['details'] | VehicleDetails | PropertyDetails | ArenaDetails
   showroomId?: string
   showroomName?: string
+  requirements?: ListingRequirements
 }
 
 const MAX_PRICE = 500_000_000
@@ -160,6 +162,28 @@ export function validateCreateListingInput(input: CreateListingInput): Record<st
     errors.price = `Price must be Rs ${MAX_PRICE.toLocaleString('en-PK')} or less.`
   }
   Object.assign(errors, validatePhotos(input.photos, input.section))
+
+  // Terms & Requirements: compulsory for every borrow/rent post (arenas excluded).
+  if (input.section !== 'arenas' && (input.listingType === 'borrow' || input.listingType === 'rent')) {
+    const req = input.requirements
+    if (!req || !req.cnicCopy || !req.originalCnic) {
+      errors.requirements = 'CNIC copy + original CNIC at pickup are compulsory for borrow/rent listings.'
+    } else if (
+      input.section === 'vehicles' &&
+      !(input.details as VehicleDetails).withDriver &&
+      !req.drivingLicence
+    ) {
+      errors.requirements = 'Driving licence is compulsory for self-drive vehicle rental.'
+    } else if (!req.ownerAcknowledged) {
+      errors.requirements =
+        'Tick the owner responsibility acknowledgement: you will verify the ticked documents/security before handover.'
+    } else if (
+      req.securityDeposit != null &&
+      (!Number.isFinite(req.securityDeposit) || req.securityDeposit < 0 || req.securityDeposit > 5_000_000)
+    ) {
+      errors.requirements = 'Security deposit must be between Rs 0 and Rs 5,000,000.'
+    }
+  }
 
   switch (input.section) {
     case 'items': {

@@ -14,6 +14,7 @@ import {
   validateArenaSlot,
 } from '@/utils/requestLifecycle'
 import { validateBorrowPeriod } from '@/utils/validation'
+import { TERMS_VERSION, buildTermsSnapshot, requiresTerms } from '@/utils/requirements'
 import { ApiError } from './errors'
 import { assertNotSuspendedMock } from './suspension'
 import { createNotification } from './notifications'
@@ -57,6 +58,8 @@ export interface CreateRequestInput {
   offerAmount?: number | null
   /** Arena listings: the slot being booked. */
   slot?: ArenaSlot | null
+  /** Borrow/rent: borrower ticked Terms & Requirements agree checkbox. */
+  termsAccepted?: boolean
 }
 
 /** Everything a mutation might touch, so context can sync in one dispatch. */
@@ -185,6 +188,10 @@ export async function createRequest(input: CreateRequestInput): Promise<RequestM
     }
   }
 
+  const needsTerms = requiresTerms(listing)
+  if (needsTerms && !input.termsAccepted) {
+    throw new ApiError('invalid', 'Please read and agree to the Terms & Requirements before sending the request.')
+  }
   const request: BorrowRequest = {
     id: nextId('req'),
     listingId: listing.id,
@@ -199,6 +206,9 @@ export async function createRequest(input: CreateRequestInput): Promise<RequestM
     dueAt: null,
     returnedAt: null,
     issue: null,
+    termsSnapshot: needsTerms ? buildTermsSnapshot(listing, period) : null,
+    termsAcceptedAt: needsTerms ? new Date().toISOString() : null,
+    termsVersion: needsTerms ? TERMS_VERSION : null,
   }
   getStore().requests.push(request)
 

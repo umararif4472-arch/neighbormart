@@ -98,6 +98,7 @@ describe('listing rate limit (mock parity)', () => {
         priceUnit: 'fixed',
         negotiable: false,
         photos: [],
+        requirements: { cnicCopy: true, originalCnic: true, drivingLicence: false, securityCheque: false, securityDeposit: 500, utilityBill: false, guarantor: false, ownerAcknowledged: true },
         details: {
           category: 'Tools',
           condition: 'Good',

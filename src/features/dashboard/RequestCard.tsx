@@ -4,6 +4,7 @@ import { formatDateRange, formatDueLabel } from '@/utils/dates'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { cn } from '@/utils/cn'
+import { requirementLabels } from '@/utils/requirements'
 
 export type RequestActionId =
   | 'approve'
@@ -137,6 +138,29 @@ export function RequestCard({
               </span>
             )}
         </p>
+      )}
+
+      {/* Terms & Requirements acceptance (borrow/rent) */}
+      {request.termsSnapshot && (
+        <div className="rounded-2xl border border-terracotta-200 dark:border-terracotta-900 bg-terracotta-50/60 dark:bg-terracotta-900/30 px-3 py-2 text-xs text-bark-light">
+          <p className="font-bold text-bark">
+            Terms accepted ✓
+            {request.termsAcceptedAt
+              ? ` ${new Date(request.termsAcceptedAt).toLocaleString('en-PK')}`
+              : ''}
+          </p>
+          <ul className="mt-1 list-disc pl-4">
+            {requirementLabels(request.termsSnapshot.requirements).map((label) => (
+              <li key={label}>{label}</li>
+            ))}
+          </ul>
+          {viewerRole === 'lender' && (
+            <p className="mt-1 font-semibold text-terracotta-800 dark:text-terracotta-200">
+              ⚠️ Verify these documents/security physically before handover — that check is your
+              responsibility. NeighborMart is only the platform.
+            </p>
+          )}
+        </div>
       )}
 
       {/* Issue flag */}

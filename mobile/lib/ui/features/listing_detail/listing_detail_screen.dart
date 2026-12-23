@@ -15,6 +15,7 @@ import '../explore/listing_section_view.dart';
 import '../item_detail/item_detail_screen.dart';
 import '../profile/user_profile_screen.dart';
 import '../safety/report_sheet.dart';
+import '../terms/terms_widgets.dart';
 
 /// Phase 5 generic listing detail for every section. Items forward to
 /// the original borrow flow; vehicles/properties get rent-period and
@@ -187,6 +188,35 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
           Text(listing.description),
           const SizedBox(height: 16),
           _FactsCard(listing: listing),
+          // Terms & Requirements (borrow/rent only — sell/purchase/
+          // arenas exempt): legacy listings show compulsory defaults.
+          if (listing.termsRequired) ...[
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Requirements at pickup',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 6),
+                    RequirementsChecklist(
+                      requirements: listing.effectiveRequirements,
+                    ),
+                    Text(
+                      'Checked in person at pickup — never send CNIC '
+                      'or licence images in chat. You will agree to '
+                      'the full terms before your request is sent.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           if (owner != null)
             Card(
@@ -300,9 +330,24 @@ class _ListingDetailScreenState extends State<ListingDetailScreen> {
       helpText: 'Pick your rental dates',
     );
     if (range == null || !context.mounted) return;
+    // Terms & Requirements gate: agree to the owner's checklist +
+    // responsibilities before the rent request is sent.
+    final agreed = await showBorrowerTermsSheet(
+      context,
+      title: listing.title,
+      requirements: listing.effectiveRequirements,
+      priceTotal: listing.priceTotalFor(range.start, range.end),
+      deposit: listing.termsDeposit,
+      pickupAt: range.start,
+      returnBy: range.end,
+      isVehicle: listing.section == ListingSection.vehicles,
+      selfDriveVehicle: listing.isSelfDriveVehicle,
+    );
+    if (!agreed || !context.mounted) return;
     final err = state.createListingRequest(
       listing: listing,
       period: BorrowPeriod(start: range.start, end: range.end),
+      termsAccepted: true,
     );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

@@ -12,6 +12,7 @@ import '../data/models/user.dart';
 import '../data/models/item.dart';
 import '../data/models/listing.dart';
 import '../data/models/borrow_request.dart';
+import '../data/models/terms.dart';
 import '../data/models/wishlist_item.dart';
 import '../data/models/message.dart';
 import '../data/models/app_notification.dart';
@@ -920,12 +921,17 @@ class AppState extends ChangeNotifier {
   }
 
   /// Returns null on success, or an error message.
+  /// [termsAccepted] must be true for borrow/rent: the borrower
+  /// agreed to the Terms & Requirements sheet, and the accepted
+  /// terms are frozen onto the request. Exempt only when the twin
+  /// listing is sell/purchase/arena (never the item wizard's flow).
   String? createBorrowRequest(
     Item item,
     DateTime start,
     DateTime end,
-    String note,
-  ) {
+    String note, {
+    bool termsAccepted = false,
+  }) {
     final today = DateTime(
       DateTime.now().year,
       DateTime.now().month,
@@ -966,6 +972,14 @@ class AppState extends ChangeNotifier {
         return 'Those dates overlap an existing booking for this item.';
       }
     }
+    final twin = listingByIdOrNull(item.id);
+    final termsExempt = twin != null && !twin.termsRequired;
+    if (!termsExempt && !termsAccepted) {
+      return 'Please read and accept the Terms & Requirements before sending.';
+    }
+    final requirements =
+        (item.requirements ?? twin?.requirements ?? const ListingRequirements())
+            .effective(selfDriveVehicle: twin?.isSelfDriveVehicle ?? false);
     _idCounter++;
     final request = BorrowRequest(
       id: liveMode
@@ -977,6 +991,21 @@ class AppState extends ChangeNotifier {
       note: note.trim(),
       status: 'pending',
       createdAt: DateTime.now(),
+      termsSnapshot: termsExempt
+          ? null
+          : TermsSnapshot(
+              requirements: requirements,
+              priceTotal:
+                  twin?.priceTotalFor(s, e) ??
+                  (item.borrowTerms.dailyFee ?? 0) * days,
+              deposit: requirements.securityDeposit > 0
+                  ? requirements.securityDeposit
+                  : (item.borrowTerms.depositAmount ?? twin?.termsDeposit ?? 0),
+              pickupAt: s.toIso8601String(),
+              returnBy: e.toIso8601String(),
+            ),
+      termsAcceptedAt: termsExempt ? null : DateTime.now().toIso8601String(),
+      termsVersion: termsExempt ? null : kTermsVersion,
     );
     _requests.insert(0, request);
     notifyListeners();
@@ -994,12 +1023,16 @@ class AppState extends ChangeNotifier {
   /// rent periods, sell offers, arena slots). Returns null on success,
   /// or an error message — mirroring the web service's rules in
   /// simplified form for the local catalog.
+  /// [termsAccepted] must be true for borrow/rent listings (not
+  /// sell/purchase/arenas): the renter agreed to the Terms &
+  /// Requirements sheet, frozen onto the request as its snapshot.
   String? createListingRequest({
     required Listing listing,
     required BorrowPeriod period,
     String note = '',
     int? offerAmount,
     ArenaSlot? slot,
+    bool termsAccepted = false,
   }) {
     if (listing.ownerId == currentUser.id) {
       return 'This is your own listing.';
@@ -1036,6 +1069,9 @@ class AppState extends ChangeNotifier {
         }
       }
     }
+    if (listing.termsRequired && !termsAccepted) {
+      return 'Please read and accept the Terms & Requirements before sending.';
+    }
     _idCounter++;
     final request = BorrowRequest(
       id: liveMode
@@ -1053,6 +1089,19 @@ class AppState extends ChangeNotifier {
           : null,
       slot: slot,
       createdAt: DateTime.now(),
+      termsSnapshot: listing.termsRequired
+          ? TermsSnapshot(
+              requirements: listing.effectiveRequirements,
+              priceTotal: listing.priceTotalFor(period.start, period.end),
+              deposit: listing.termsDeposit,
+              pickupAt: period.start.toIso8601String(),
+              returnBy: period.end.toIso8601String(),
+            )
+          : null,
+      termsAcceptedAt: listing.termsRequired
+          ? DateTime.now().toIso8601String()
+          : null,
+      termsVersion: listing.termsRequired ? kTermsVersion : null,
     );
     _requests.insert(0, request);
     notifyListeners();
@@ -1132,7 +1181,14 @@ class AppState extends ChangeNotifier {
     String pickupPreference = 'either',
     String pickupInstructions = '',
     List<String> photos = const [],
+    ListingRequirements? requirements,
+    bool ownerAcknowledged = false,
   }) {
+    // Terms & Requirements: an acknowledged borrow/rent posting
+    // always stores a checklist (locked rows forced on).
+    final storedRequirements =
+        requirements?.effective() ??
+        (ownerAcknowledged ? const ListingRequirements() : null);
     _idCounter++;
     final item = Item(
       id: liveMode
@@ -1154,6 +1210,8 @@ class AppState extends ChangeNotifier {
         pickupInstructions: pickupInstructions.trim(),
       ),
       createdAt: DateTime.now(),
+      requirements: storedRequirements,
+      ownerAcknowledged: ownerAcknowledged,
     );
     _items.insert(0, item);
     notifyListeners();
@@ -1179,6 +1237,8 @@ class AppState extends ChangeNotifier {
         status: ListingStatus.active,
         createdAt: item.createdAt,
         updatedAt: item.createdAt,
+        requirements: storedRequirements,
+        ownerAcknowledged: ownerAcknowledged,
         details: ItemListingDetails(
           category: item.category,
           condition: item.condition,
@@ -1596,12 +1656,17 @@ class AppState extends ChangeNotifier {
   /// listings also land in the legacy item list via the adapter so the
   /// original borrow flows work on them immediately.
   void addListing(Listing listing) {
-    _listings.insert(0, listing);
-    if (listing is ItemListing) {
-      _items.insert(0, itemFromListing(listing));
+    // Terms & Requirements: a stored checklist always carries the
+    // locked compulsory rows, whatever the caller ticked.
+    final toAdd = listing.requirements == null
+        ? listing
+        : listing.copyWith(requirements: listing.effectiveRequirements);
+    _listings.insert(0, toAdd);
+    if (toAdd is ItemListing) {
+      _items.insert(0, itemFromListing(toAdd));
     }
     notifyListeners();
-    if (liveMode) _mirror(LiveSync.instance.createListing(listing));
+    if (liveMode) _mirror(LiveSync.instance.createListing(toAdd));
   }
 
   /// Owner status change, validated against the shared status machine.
@@ -1644,6 +1709,8 @@ class AppState extends ChangeNotifier {
     String? pickupPreference,
     String? pickupInstructions,
     List<String>? photos,
+    ListingRequirements? requirements,
+    bool? ownerAcknowledged,
   }) {
     final idx = _items.indexWhere((i) => i.id == itemId);
     if (idx < 0) return null;
@@ -1663,6 +1730,8 @@ class AppState extends ChangeNotifier {
         pickupPreference: pickupPreference,
         pickupInstructions: pickupInstructions?.trim(),
       ),
+      requirements: requirements?.effective(),
+      ownerAcknowledged: ownerAcknowledged,
     );
     notifyListeners();
     if (liveMode) {
@@ -1688,6 +1757,8 @@ class AppState extends ChangeNotifier {
           views: old.views,
           showroomId: old.showroomId,
           showroomName: old.showroomName,
+          requirements: updated.requirements ?? old.requirements,
+          ownerAcknowledged: updated.ownerAcknowledged,
           details: ItemListingDetails(
             category: updated.category,
             condition: updated.condition,
@@ -1699,6 +1770,14 @@ class AppState extends ChangeNotifier {
         );
         _listings[lIdx] = twin;
         _mirror(LiveSync.instance.updateListing(twin));
+      }
+    } else if (requirements != null || ownerAcknowledged != null) {
+      final lIdx = _listings.indexWhere((l) => l.id == itemId);
+      if (lIdx >= 0) {
+        _listings[lIdx] = _listings[lIdx].copyWith(
+          requirements: _items[idx].requirements,
+          ownerAcknowledged: _items[idx].ownerAcknowledged,
+        );
       }
     }
     return _items[idx];

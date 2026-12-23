@@ -143,10 +143,13 @@ describe('buildCreateInput', () => {
         maxDurationDays: 7,
         pickupInstructions: 'Porch pickup after 5pm.',
         price: 999,
+        reqOwnerAck: true,
       }),
       'u-maya',
     )
     expect('input' in built && built.input.price).toBe(0)
+    expect('input' in built && built.input.requirements?.cnicCopy).toBe(true)
+    expect('input' in built && built.input.requirements?.originalCnic).toBe(true)
   })
 })
 

@@ -10,11 +10,13 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../../data/models/item.dart';
 import '../../../data/models/listing.dart';
+import '../../../data/models/terms.dart';
 import '../../../data/services/ai/ai_service.dart';
 import '../../../data/services/photo_upload_service.dart';
 import '../../../state/app_state.dart';
 import '../ai_session.dart';
 import '../explore/listing_section_view.dart';
+import '../terms/terms_widgets.dart';
 import 'ai_fill_card.dart';
 import 'list_listing_screen.dart';
 import 'photo_upload_field.dart';
@@ -75,6 +77,13 @@ class _ListItemScreenState extends State<ListItemScreen> {
   final _pickupNotes = TextEditingController();
   String _category = 'Tools';
   String _pickupPref = 'either';
+
+  /// Terms & Requirements: compulsory on this borrow/rent wizard.
+  /// CNIC copy + original CNIC are locked in the section widget;
+  /// publishing is blocked until [_ownerAck] is ticked.
+  ListingRequirements _requirements = const ListingRequirements();
+  bool _ownerAck = false;
+  bool _ackError = false;
   int _step = 0;
   bool _draftLoaded = false;
 
@@ -104,7 +113,10 @@ class _ListItemScreenState extends State<ListItemScreen> {
       _category = item.category;
       _photoEntries.addAll(item.photos.map(ListingPhoto.done));
       _maxDays.text = '${item.borrowTerms.maxDurationDays}';
-      _deposit.text = item.borrowTerms.depositAmount?.toString() ?? '';
+      // The Deposit field is the cash security deposit requirement.
+      _deposit.text = item.termsDeposit > 0 ? '${item.termsDeposit}' : '';
+      _requirements = item.effectiveRequirements;
+      _ownerAck = item.ownerAcknowledged;
       _fee.text = item.borrowTerms.dailyFee?.toString() ?? '';
       _pickupPref = item.borrowTerms.pickupPreference;
       _pickupNotes.text = item.borrowTerms.pickupInstructions;
@@ -175,6 +187,10 @@ class _ListItemScreenState extends State<ListItemScreen> {
     _fee.text = '${d['fee'] ?? ''}';
     _pickupPref = '${d['pickupPref'] ?? 'either'}';
     _pickupNotes.text = '${d['pickupNotes'] ?? ''}';
+    _requirements =
+        ListingRequirements.fromMap(d['requirements']) ??
+        const ListingRequirements();
+    _ownerAck = d['ownerAck'] == true;
     _photoEntries
       ..clear()
       ..addAll(
@@ -199,6 +215,9 @@ class _ListItemScreenState extends State<ListItemScreen> {
       _photoEntries.clear();
       _category = 'Tools';
       _pickupPref = 'either';
+      _requirements = const ListingRequirements();
+      _ownerAck = false;
+      _ackError = false;
       _step = 0;
     });
   }
@@ -219,6 +238,8 @@ class _ListItemScreenState extends State<ListItemScreen> {
         'fee': _fee.text,
         'pickupPref': _pickupPref,
         'pickupNotes': _pickupNotes.text,
+        'requirements': _requirements.toMap(),
+        'ownerAck': _ownerAck,
         'step': _step,
       });
     });
@@ -251,11 +272,48 @@ class _ListItemScreenState extends State<ListItemScreen> {
 
   void _next() {
     if (!_formKey.currentState!.validate()) return;
+    // Terms step gate: the owner acknowledgement is compulsory
+    // before a borrow/rent listing can move to review/publish.
+    if (_step == 1 && !_ownerAck) {
+      setState(() => _ackError = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tick the owner acknowledgement in “Requirements at '
+            'pickup” to continue.',
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _step = (_step + 1).clamp(0, 2));
     _saveDraft();
   }
 
+  /// The checklist as stored: optional ticks from the section, with
+  /// the cash security deposit taken from the Deposit field above it
+  /// (one amount, asked once) and the locked rows forced on.
+  ListingRequirements get _storedRequirements => _requirements
+      .copyWith(securityDeposit: _parseOptional(_deposit.text) ?? 0)
+      .effective();
+
   Future<void> _publish() async {
+    if (!_ownerAck) {
+      // e.g. a restored draft landed straight on Review.
+      setState(() {
+        _step = 1;
+        _ackError = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tick the owner acknowledgement in “Requirements at '
+            'pickup” to publish.',
+          ),
+        ),
+      );
+      return;
+    }
     // Only finished Cloudinary uploads may be published — block while
     // any photo is still on its way up or sitting in a failed state.
     if (_photoEntries.any((p) => p.isUploading)) {
@@ -290,6 +348,8 @@ class _ListItemScreenState extends State<ListItemScreen> {
         pickupPreference: _pickupPref,
         pickupInstructions: _pickupNotes.text,
         photos: _uploadedPhotoUrls,
+        requirements: _storedRequirements,
+        ownerAcknowledged: true,
       );
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Listing updated.')));
@@ -305,6 +365,8 @@ class _ListItemScreenState extends State<ListItemScreen> {
         pickupPreference: _pickupPref,
         pickupInstructions: _pickupNotes.text,
         photos: _uploadedPhotoUrls,
+        requirements: _storedRequirements,
+        ownerAcknowledged: true,
       );
       ListItemDraft.clear();
       logListingCreated(section: 'items');
@@ -608,6 +670,28 @@ class _ListItemScreenState extends State<ListItemScreen> {
           hintText: 'e.g. Pickup from my gate in DHA after 6pm',
         ),
       ),
+      const SizedBox(height: 20),
+      OwnerRequirementsSection(
+        value: _requirements,
+        onChanged: (v) {
+          setState(() => _requirements = v);
+          _saveDraft();
+        },
+        acknowledged: _ownerAck,
+        onAcknowledgedChanged: (v) {
+          setState(() {
+            _ownerAck = v;
+            if (v) _ackError = false;
+          });
+          _saveDraft();
+        },
+        showSecurityDepositAmount: false,
+        depositNote:
+            'Cash security deposit: use the Deposit field above — '
+            'enter an amount there if you require one (blank = '
+            'none). It is shown to the borrower as a requirement.',
+        acknowledgementError: _ackError,
+      ),
     ];
   }
 
@@ -663,6 +747,17 @@ class _ListItemScreenState extends State<ListItemScreen> {
                 _fee.text.trim().isEmpty ? 'Free' : '\$${_fee.text.trim()}/day',
               ),
               row('Pickup', _pickupNotes.text.trim()),
+              row(
+                'Requirements',
+                requirementLabels(_storedRequirements).join('\n'),
+              ),
+              row(
+                'Owner acknowledgement',
+                _ownerAck
+                    ? 'Ticked — you will verify the requirements '
+                          'physically before handover'
+                    : 'Not ticked yet — go back to Terms',
+              ),
             ],
           ),
         ),

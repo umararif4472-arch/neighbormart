@@ -1,6 +1,7 @@
 import 'borrow_request.dart';
 import 'listing.dart';
 import 'message.dart';
+import 'terms.dart';
 import 'user.dart';
 
 /// Firestore document mappings for the live backend (Phase 10 — the
@@ -54,6 +55,13 @@ extension ListingFirestoreWrite on Listing {
       // serialize exactly as before.
       if (showroomId != null) 'showroomId': showroomId,
       if (showroomName != null) 'showroomName': showroomName,
+      // Terms & Requirements (additive, optional): borrow/rent
+      // postings carry the owner's checklist + acknowledgement;
+      // sell/purchase/arena and legacy listings serialize exactly
+      // as before.
+      if (requirements != null)
+        'requirements': {...requirements!.toMap(), 'ownerAcknowledged': ownerAcknowledged},
+      if (ownerAcknowledged) 'ownerAcknowledged': true,
     };
     switch (this) {
       case ItemListing l:
@@ -143,6 +151,11 @@ extension BorrowRequestFirestoreMap on BorrowRequest {
       'respondedAt': respondedAt == null ? null : _iso(respondedAt!),
       'dueAt': dueAt == null ? null : _iso(dueAt!),
       'returnedAt': returnedAt == null ? null : _iso(returnedAt!),
+      // Terms & Requirements (additive): frozen accepted terms for
+      // borrow/rent requests; absent on sell/purchase/arena/legacy.
+      if (termsSnapshot != null) 'termsSnapshot': termsSnapshot!.toMap(),
+      if (termsAcceptedAt != null) 'termsAcceptedAt': termsAcceptedAt,
+      if (termsVersion != null) 'termsVersion': termsVersion,
       if (issue != null)
         'issue': {
           'reportedBy': issue!.reportedBy,
@@ -181,6 +194,9 @@ extension BorrowRequestFirestoreMap on BorrowRequest {
       respondedAt: opt('respondedAt'),
       dueAt: opt('dueAt'),
       returnedAt: opt('returnedAt'),
+      termsSnapshot: TermsSnapshot.fromMap(map['termsSnapshot']),
+      termsAcceptedAt: map['termsAcceptedAt'] as String?,
+      termsVersion: (map['termsVersion'] as num?)?.toInt(),
       issue: issue == null
           ? null
           : IssueReport(

@@ -94,6 +94,12 @@ export interface ListItemDraft {
   changingRooms: boolean
   minAdvanceHours: number | ''
   maxAdvanceDays: number | ''
+  // Terms & Requirements (borrow/rent, compulsory section)
+  reqSecurityCheque: boolean
+  reqSecurityDeposit: number | ''
+  reqUtilityBill: boolean
+  reqGuarantor: boolean
+  reqOwnerAck: boolean
 }
 
 export type DraftField = keyof ListItemDraft
@@ -155,6 +161,11 @@ export const EMPTY_DRAFT: ListItemDraft = {
   changingRooms: false,
   minAdvanceHours: '',
   maxAdvanceDays: '',
+  reqSecurityCheque: false,
+  reqSecurityDeposit: '',
+  reqUtilityBill: false,
+  reqGuarantor: false,
+  reqOwnerAck: false,
 }
 
 export const initialListItemFormState: ListItemFormState = {
@@ -303,6 +314,19 @@ export function validateDetailsStep(draft: ListItemDraft): FormErrors {
       errors.slotMinutes = 'Slots are 30, 60, 90, or 120 minutes.'
     }
   }
+  // Terms & Requirements compulsory for borrow/rent (arenas excluded).
+  if (draft.section !== 'arenas' && (draft.listingType === 'borrow' || draft.listingType === 'rent')) {
+    if (!draft.reqOwnerAck) {
+      errors.reqOwnerAck =
+        'Tick the owner responsibility acknowledgement — you must verify the ticked documents/security before handover.'
+    }
+    if (
+      draft.reqSecurityDeposit !== '' &&
+      (Number(draft.reqSecurityDeposit) < 0 || Number(draft.reqSecurityDeposit) > 5_000_000)
+    ) {
+      errors.reqSecurityDeposit = 'Security deposit must be between Rs 0 and Rs 5,000,000.'
+    }
+  }
   return errors
 }
 
@@ -448,6 +472,23 @@ export function buildCreateInput(
     photos: draft.photos,
     details,
     ...(draft.postAsShowroom && draft.showroomId ? { showroomId: draft.showroomId, showroomName: draft.showroomName } : {}),
+    ...(draft.section !== 'arenas' && (draft.listingType === 'borrow' || draft.listingType === 'rent')
+      ? {
+          requirements: {
+            cnicCopy: true,
+            originalCnic: true,
+            drivingLicence: draft.section === 'vehicles' && !draft.withDriver,
+            securityCheque: draft.reqSecurityCheque,
+            securityDeposit:
+              draft.section === 'items'
+                ? draft.depositAmount === '' ? null : Number(draft.depositAmount)
+                : draft.reqSecurityDeposit === '' ? null : Number(draft.reqSecurityDeposit),
+            utilityBill: draft.reqUtilityBill,
+            guarantor: draft.reqGuarantor,
+            ownerAcknowledged: draft.reqOwnerAck,
+          },
+        }
+      : {}),
   }
   const errors = validateCreateListingInput(input)
   return Object.keys(errors).length > 0 ? { errors: errors as FormErrors } : { input }
@@ -484,6 +525,7 @@ export function buildPreviewListing(draft: ListItemDraft, owner: User): Listing 
     updatedAt: now,
     views: 0,
     ...(input.showroomId ? { showroomId: input.showroomId, showroomName: input.showroomName } : {}),
+    ...(input.requirements ? { requirements: input.requirements } : {}),
     details: input.details,
   } as Listing
 }
@@ -710,6 +752,11 @@ export function readDraftFromStorage(): { draft: ListItemDraft; stepIndex: numbe
       changingRooms: asBool(rec.changingRooms),
       minAdvanceHours: asNumber(rec.minAdvanceHours),
       maxAdvanceDays: asNumber(rec.maxAdvanceDays),
+      reqSecurityCheque: asBool(rec.reqSecurityCheque),
+      reqSecurityDeposit: asNumber(rec.reqSecurityDeposit),
+      reqUtilityBill: asBool(rec.reqUtilityBill),
+      reqGuarantor: asBool(rec.reqGuarantor),
+      reqOwnerAck: asBool(rec.reqOwnerAck),
     }
 
     return {

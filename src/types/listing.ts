@@ -58,6 +58,28 @@ interface ListingBase {
   /** Stores & Showrooms (additive): absent = individual listing, as before. */
   showroomId?: string
   showroomName?: string
+  /** Terms & Requirements (additive): compulsory on new borrow/rent posts.
+      Absent on old listings — UI defaults to CNIC copy + original CNIC. */
+  requirements?: ListingRequirements
+}
+
+/**
+ * Owner-selected security requirements for borrow/rent (Pakistan practice).
+ * CNIC copy + original CNIC are compulsory; driving licence is compulsory
+ * for self-drive vehicles. Documents are verified physically at pickup —
+ * no CNIC/licence image is ever uploaded or stored.
+ */
+export interface ListingRequirements {
+  cnicCopy: boolean
+  originalCnic: boolean
+  drivingLicence: boolean
+  securityCheque: boolean
+  /** Refundable security cash deposit in PKR; null = none. */
+  securityDeposit: number | null
+  utilityBill: boolean
+  guarantor: boolean
+  /** Owner acknowledged: verify ticked items before handover; owner responsible. */
+  ownerAcknowledged: boolean
 }
 
 // --- Items & Tools ---------------------------------------------------------

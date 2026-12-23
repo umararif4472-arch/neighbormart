@@ -1,3 +1,4 @@
+import 'terms.dart';
 import 'user.dart';
 
 const List<String> kItemCategories = [
@@ -60,6 +61,13 @@ class Item {
   final String availability; // available | borrowed | unavailable
   final BorrowTerms borrowTerms;
   final DateTime createdAt;
+
+  /// Terms & Requirements (additive): mirror of the twin listing's
+  /// owner checklist + acknowledgement, so the legacy item borrow
+  /// flow shows/stores exactly what the listing carries. Null/false
+  /// on legacy items — borrowers then see the compulsory defaults.
+  final ListingRequirements? requirements;
+  final bool ownerAcknowledged;
   const Item({
     required this.id,
     required this.ownerId,
@@ -72,7 +80,22 @@ class Item {
     required this.availability,
     required this.borrowTerms,
     required this.createdAt,
+    this.requirements,
+    this.ownerAcknowledged = false,
   });
+
+  /// The checklist the borrower must satisfy (locked rows forced on;
+  /// items are never self-drive vehicles).
+  ListingRequirements get effectiveRequirements =>
+      (requirements ?? const ListingRequirements()).effective();
+
+  /// Refundable cash deposit due at pickup: requirements amount
+  /// wins, legacy borrow-terms deposit is the fallback.
+  int get termsDeposit {
+    final req = effectiveRequirements.securityDeposit;
+    return req > 0 ? req : (borrowTerms.depositAmount ?? 0);
+  }
+
   bool get isAvailable => availability == 'available';
   Item copyWith({
     String? title,
@@ -82,6 +105,8 @@ class Item {
     String? availability,
     BorrowTerms? borrowTerms,
     List<String>? photos,
+    ListingRequirements? requirements,
+    bool? ownerAcknowledged,
   }) {
     return Item(
       id: id,
@@ -95,6 +120,8 @@ class Item {
       availability: availability ?? this.availability,
       borrowTerms: borrowTerms ?? this.borrowTerms,
       createdAt: createdAt,
+      requirements: requirements ?? this.requirements,
+      ownerAcknowledged: ownerAcknowledged ?? this.ownerAcknowledged,
     );
   }
 }

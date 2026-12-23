@@ -33,7 +33,7 @@ function LegalShell({
 
 export function TermsPage() {
   return (
-    <LegalShell title="Terms of Service" updated="8 November 2026">
+    <LegalShell title="Terms of Service" updated="23 December 2026">
       <section>
         <h2>1. What NeighborMart is</h2>
         <p>
@@ -74,14 +74,43 @@ export function TermsPage() {
         </ul>
       </section>
       <section>
-        <h2>5. Trust scores and reviews</h2>
+        <h2>5. Borrow/rent Terms &amp; Requirements — owner and borrower responsibility</h2>
+        <ul>
+          <li>
+            Every borrow/rent listing must carry Terms &amp; Requirements. CNIC copy and original
+            CNIC at pickup are compulsory; a valid driving licence is compulsory for self-drive
+            vehicle rental. Owners may also require a security cheque, security cash deposit,
+            utility bill/address proof, or a guarantor/reference.
+          </li>
+          <li>
+            The borrower/renter must agree to the listing&apos;s Terms &amp; Requirements in the
+            request popup before a request can be sent, and must bring the ticked
+            documents/security at pickup. NeighborMart records only the requirement checklist and
+            acceptance time — CNIC/licence images are never uploaded or stored.
+          </li>
+          <li>
+            The owner is responsible for verifying the ticked documents/security physically
+            before handover. If the owner hands over without verifying, that is the owner&apos;s
+            responsibility. The borrower/renter is responsible for on-time return, damage, loss,
+            late charges, and for vehicles fuel level, traffic/e-challans and lawful driving.
+          </li>
+          <li>
+            NeighborMart is only a platform connecting users and is not a party to the deal.
+            NeighborMart is not responsible for any loss, damage, theft, fraud, accident, challan
+            or dispute between owner and borrower/renter. Any claim is between the users involved,
+            to the extent permitted by law.
+          </li>
+        </ul>
+      </section>
+      <section>
+        <h2>6. Trust scores and reviews</h2>
         <p>
           Trust scores are computed from deals, reviews, verification, and responsiveness. They are
           an aid, not a guarantee. Reviews must be truthful and based on a real interaction.
         </p>
       </section>
       <section>
-        <h2>6. Safety</h2>
+        <h2>7. Safety</h2>
         <p>
           Meet in public places where practical, inspect items before paying, and never share
           financial credentials. See our safety guidance for practical anti-scam advice. Report
@@ -89,7 +118,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2>7. Liability</h2>
+        <h2>8. Liability</h2>
         <p>
           The service is provided “as is”. To the extent permitted by law, NeighborMart is not
           liable for losses arising from deals between users, item condition, or service
@@ -97,7 +126,7 @@ export function TermsPage() {
         </p>
       </section>
       <section>
-        <h2>8. Changes</h2>
+        <h2>9. Changes</h2>
         <p>
           We may update these terms; continued use after an update means you accept the new terms.
           Material changes will be announced in the app.

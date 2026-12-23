@@ -1,3 +1,5 @@
+import 'terms.dart';
+
 class BorrowPeriod {
   final DateTime start;
   final DateTime end;
@@ -60,6 +62,15 @@ class BorrowRequest {
   final DateTime? dueAt;
   final DateTime? returnedAt;
   final IssueReport? issue;
+
+  /// Terms & Requirements (additive): the frozen terms the borrower
+  /// accepted before sending a borrow/rent request, when they
+  /// accepted (ISO string), and the terms version. All null on
+  /// sell/purchase/arena requests and on legacy requests sent
+  /// before the feature. No document images are ever stored.
+  final TermsSnapshot? termsSnapshot;
+  final String? termsAcceptedAt;
+  final int? termsVersion;
   const BorrowRequest({
     required this.id,
     required this.itemId,
@@ -74,6 +85,9 @@ class BorrowRequest {
     this.dueAt,
     this.returnedAt,
     this.issue,
+    this.termsSnapshot,
+    this.termsAcceptedAt,
+    this.termsVersion,
   });
   bool get isOverdue {
     if (status != 'active' || dueAt == null) return false;
@@ -104,6 +118,9 @@ class BorrowRequest {
       dueAt: dueAt ?? this.dueAt,
       returnedAt: returnedAt ?? this.returnedAt,
       issue: issue ?? this.issue,
+      termsSnapshot: termsSnapshot,
+      termsAcceptedAt: termsAcceptedAt,
+      termsVersion: termsVersion,
     );
   }
 }

@@ -5,11 +5,13 @@ import '../../../core/cloudinary_config.dart';
 import '../../../core/observability.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../../data/models/listing.dart';
+import '../../../data/models/terms.dart';
 import '../../../data/services/ai/ai_service.dart';
 import '../../../data/services/photo_upload_service.dart';
 import '../../../state/app_state.dart';
 import '../ai_session.dart';
 import '../explore/listing_section_view.dart';
+import '../terms/terms_widgets.dart';
 import 'ai_fill_card.dart';
 import 'photo_upload_field.dart';
 
@@ -31,6 +33,26 @@ class _ListListingScreenState extends State<ListListingScreen> {
   ListingType _type = ListingType.rent;
   PriceUnit _unit = PriceUnit.day;
   bool _negotiable = false;
+
+  /// Terms & Requirements: compulsory when posting rent (never for
+  /// sell, never for arenas). Publishing is blocked until the owner
+  /// acknowledgement is ticked.
+  ListingRequirements _requirements = const ListingRequirements();
+  bool _ownerAck = false;
+  bool _ackError = false;
+
+  bool get _termsRequired =>
+      widget.section != ListingSection.arenas &&
+      (_type == ListingType.rent || _type == ListingType.borrow);
+
+  bool get _selfDriveVehicle =>
+      widget.section == ListingSection.vehicles && !_withDriver;
+
+  /// The checklist as stored, locked rows forced on (driving
+  /// licence only for a self-drive vehicle).
+  ListingRequirements get _storedRequirements => _requirements
+      .copyWith(drivingLicence: _selfDriveVehicle)
+      .effective(selfDriveVehicle: _selfDriveVehicle);
 
   /// Phase 4: photos upload to Cloudinary as they are picked; only
   /// finished uploads (remote URLs) are published.
@@ -148,6 +170,13 @@ class _ListListingScreenState extends State<ListListingScreen> {
     final uploadedUrls = _uploadedPhotoUrls;
     final photoError = photoPublishError(widget.section, uploadedUrls);
     if (photoError != null) return _fail(photoError);
+    if (_termsRequired && !_ownerAck) {
+      setState(() => _ackError = true);
+      return _fail(
+        'Tick the owner acknowledgement in “Requirements at '
+        'pickup” to publish.',
+      );
+    }
 
     final now = DateTime.now();
     final id = 'l-new-${now.millisecondsSinceEpoch}';
@@ -181,6 +210,8 @@ class _ListListingScreenState extends State<ListListingScreen> {
           location: location,
           createdAt: now,
           updatedAt: now,
+          requirements: _termsRequired ? _storedRequirements : null,
+          ownerAcknowledged: _termsRequired && _ownerAck,
           details: VehicleDetails(
             make: _make.text.trim(),
             model: _model.text.trim(),
@@ -209,6 +240,8 @@ class _ListListingScreenState extends State<ListListingScreen> {
           location: location,
           createdAt: now,
           updatedAt: now,
+          requirements: _termsRequired ? _storedRequirements : null,
+          ownerAcknowledged: _termsRequired && _ownerAck,
           details: PropertyDetails(
             propertyType: _propertyType,
             bedrooms: int.tryParse(_bedrooms.text.trim()),
@@ -379,6 +412,20 @@ class _ListListingScreenState extends State<ListListingScreen> {
             ),
           const SizedBox(height: 8),
           ..._sectionFields(),
+          if (_termsRequired) ...[
+            const SizedBox(height: 20),
+            OwnerRequirementsSection(
+              value: _requirements,
+              onChanged: (v) => setState(() => _requirements = v),
+              acknowledged: _ownerAck,
+              onAcknowledgedChanged: (v) => setState(() {
+                _ownerAck = v;
+                if (v) _ackError = false;
+              }),
+              showDrivingLicence: _selfDriveVehicle,
+              acknowledgementError: _ackError,
+            ),
+          ],
           const SizedBox(height: 20),
           PhotoUploadField(
             section: widget.section,

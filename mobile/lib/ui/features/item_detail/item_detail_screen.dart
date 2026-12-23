@@ -10,12 +10,15 @@ import '../../../core/utils/trust_score.dart';
 import '../../../core/widgets/reviews_list.dart';
 import '../../../core/widgets/shared_widgets.dart';
 import '../../../data/models/item.dart';
+import '../../../data/models/listing.dart';
+import '../../../data/models/terms.dart';
 import '../../../data/models/report.dart';
 import '../../../state/app_state.dart';
 import '../messages/chat_screen.dart';
 import '../not_found/not_found_screen.dart';
 import '../profile/user_profile_screen.dart';
 import '../safety/report_sheet.dart';
+import '../terms/terms_widgets.dart';
 import 'photo_gallery_screen.dart';
 
 class ItemDetailScreen extends StatefulWidget {
@@ -194,6 +197,36 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             body:
                 '${_pickupLabel(item.borrowTerms.pickupPreference)} — ${item.borrowTerms.pickupInstructions}',
           ),
+          // Terms & Requirements: what to bring at pickup (legacy
+          // listings show the compulsory CNIC defaults). Sell/
+          // purchase/arena twins are exempt and show nothing.
+          if (state.listingByIdOrNull(item.id)?.termsRequired ?? true) ...[
+            Text(
+              'Requirements at pickup',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            RequirementsChecklist(
+              requirements:
+                  (item.requirements ??
+                          state.listingByIdOrNull(item.id)?.requirements ??
+                          const ListingRequirements())
+                      .effective(
+                        selfDriveVehicle:
+                            state
+                                .listingByIdOrNull(item.id)
+                                ?.isSelfDriveVehicle ??
+                            false,
+                      ),
+            ),
+            Text(
+              'Checked in person at pickup — never send CNIC or '
+              'licence images in chat. You will agree to the full '
+              'terms before your request is sent.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+          ],
           const SizedBox(height: 8),
           Card(
             child: InkWell(
@@ -719,18 +752,53 @@ class _BorrowSheetState extends State<_BorrowSheet> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (_start == null || _end == null) {
                   setState(
                     () => _error = 'Please pick both a start and an end date.',
                   );
                   return;
                 }
+                // Terms & Requirements gate: the borrower reads the
+                // owner's checklist + responsibilities and ticks
+                // agree before anything is sent. Exempt only for a
+                // sell/purchase/arena twin listing.
+                final navigator = Navigator.of(context);
+                final twin = state.listingByIdOrNull(item.id);
+                final exempt = twin != null && !twin.termsRequired;
+                var agreed = exempt;
+                if (!exempt) {
+                  final requirements =
+                      (item.requirements ??
+                              twin?.requirements ??
+                              const ListingRequirements())
+                          .effective(
+                            selfDriveVehicle: twin?.isSelfDriveVehicle ?? false,
+                          );
+                  agreed = await showBorrowerTermsSheet(
+                    context,
+                    title: item.title,
+                    requirements: requirements,
+                    priceTotal:
+                        twin?.priceTotalFor(_start!, _end!) ??
+                        (item.borrowTerms.dailyFee ?? 0) *
+                            termsPeriodDays(_start!, _end!),
+                    deposit: requirements.securityDeposit > 0
+                        ? requirements.securityDeposit
+                        : item.termsDeposit,
+                    pickupAt: _start!,
+                    returnBy: _end!,
+                    isVehicle: twin?.section == ListingSection.vehicles,
+                    selfDriveVehicle: twin?.isSelfDriveVehicle ?? false,
+                  );
+                  if (!mounted || !agreed) return;
+                }
                 final err = state.createBorrowRequest(
                   item,
                   _start!,
                   _end!,
                   _noteCtrl.text,
+                  termsAccepted: agreed,
                 );
                 if (err != null) {
                   setState(() => _error = err);
@@ -738,7 +806,7 @@ class _BorrowSheetState extends State<_BorrowSheet> {
                 }
                 // Report success to the detail screen, which celebrates
                 // with the success dialog.
-                Navigator.of(context).pop(true);
+                navigator.pop(true);
               },
               child: const Text('Send request'),
             ),
