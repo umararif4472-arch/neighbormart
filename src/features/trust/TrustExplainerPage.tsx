@@ -60,7 +60,7 @@ export function TrustExplainerPage() {
       name: 'Verified profile',
       max: TRUST_WEIGHTS.VERIFICATION_MAX,
       weight: 10,
-      how: `Phone ${TRUST_WEIGHTS.PHONE_POINTS} pts, email ${TRUST_WEIGHTS.EMAIL_POINTS} pts, verified ID ${TRUST_WEIGHTS.ID_POINTS} pts. It's the basics of "we know how to reach you — and who you are."`,
+      how: `Phone ${TRUST_WEIGHTS.PHONE_POINTS} pts, email ${TRUST_WEIGHTS.EMAIL_POINTS} pts, verified CNIC/ID ${TRUST_WEIGHTS.ID_POINTS} pts. Request ID verification from your profile — no CNIC image or number is stored; an admin checks your physical CNIC outside the app before approving.`,
     },
     {
       emoji: '🏠',
@@ -74,7 +74,7 @@ export function TrustExplainerPage() {
       name: 'Responsiveness',
       max: TRUST_WEIGHTS.RESPONSIVENESS_MAX,
       weight: 15,
-      how: `${TRUST_WEIGHTS.RESPONSIVENESS_MAX} × your response rate — the share of messages and requests you answer. People deal with neighbors who reply.`,
+      how: `${TRUST_WEIGHTS.RESPONSIVENESS_MAX} × (requests you approve/decline within 24 hours ÷ incoming requests) × confidence (incoming requests ÷ ${TRUST_WEIGHTS.RESPONSE_FULL_AT}, capped). No incoming requests yet = 0 — these points are earned by actually replying, never given free. Admin-confirmed reports or damage deduct ${TRUST_WEIGHTS.PENALTY_PER_CONFIRMED} pts each, up to −${TRUST_WEIGHTS.PENALTY_MAX}; open or dismissed reports never deduct.`,
     },
   ]
 

@@ -1,5 +1,4 @@
 import {
-  addDoc,
   collection,
   doc,
   getDoc,
@@ -247,7 +246,16 @@ export async function createRequest(input: CreateRequestInput): Promise<RequestM
     termsAcceptedAt: needsTerms ? new Date().toISOString() : null,
     termsVersion: needsTerms ? TERMS_VERSION : null,
   }
-  const ref = await addDoc(collection(getDb(), COLLECTIONS.requests), stripUndefined(requestData))
+  const db = getDb()
+  const ref = doc(collection(db, COLLECTIONS.requests))
+  const batch = writeBatch(db)
+  batch.set(ref, stripUndefined(requestData))
+  // Real responsiveness: incoming request = one owner response opportunity.
+  batch.update(doc(db, COLLECTIONS.users, listing.ownerId), {
+    'trustSignals.responseOpportunities': increment(1),
+    'trustSignals.lastOpportunityRequestId': ref.id,
+  })
+  await batch.commit()
 
   return {
     request: toRequest({ id: ref.id, ...requestData }),
@@ -292,9 +300,13 @@ export async function respondToRequest(
 
   const db = getDb()
   const batch = writeBatch(db)
+  const respondedAt = new Date().toISOString()
+  const timely = (createdAt: string) =>
+    Date.parse(respondedAt) - Date.parse(createdAt) <= 24 * 60 * 60 * 1000
+  const timelyCount = timely(request.createdAt) ? 1 : 0
   const updates: Partial<RequestDoc> = {
     status: decision,
-    respondedAt: new Date().toISOString(),
+    respondedAt,
   }
   if (decision === 'approved') updates.dueAt = request.period.end
   batch.update(doc(db, COLLECTIONS.requests, requestId), stripUndefined(updates))
@@ -310,10 +322,17 @@ export async function respondToRequest(
           status: 'declined',
           respondedAt: now,
         })
+        // Auto-declined siblings are not counted (one bound response per write).
       }
     }
     batch.update(doc(db, COLLECTIONS.listings, listing.id), { status: 'reserved', updatedAt: now })
     updatedListing = { ...listing, status: 'reserved', updatedAt: now }
+  }
+  if (timelyCount > 0) {
+    batch.update(doc(db, COLLECTIONS.users, listing.ownerId), {
+      'trustSignals.responsesWithin24h': increment(timelyCount),
+      'trustSignals.lastTimelyResponseRequestId': requestId,
+    })
   }
   await batch.commit()
 
@@ -592,10 +611,13 @@ export async function reportIssue(input: ReportIssueInput): Promise<RequestMutat
     reportRef,
     stripUndefined({
       kind: 'borrow-issue',
+      targetId: request.id,
+      targetOwnerId: input.actorId === owner.id ? borrower.id : owner.id,
       requestId: request.id,
       listingId: listing.id,
       reportedBy: input.actorId,
       reason: issue.reason,
+      details: issue.note,
       note: issue.note,
       status: 'open',
       createdAt: issue.reportedAt,

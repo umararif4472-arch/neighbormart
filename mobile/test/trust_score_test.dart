@@ -10,7 +10,9 @@ TrustHistory _history({
   bool id = false,
   int deals = 0,
   int ageDays = 0,
-  double response = 0,
+  int opp = 0,
+  int within = 0,
+  int penalty = 0,
 }) {
   return TrustHistory(
     onTimeReturns: onTime,
@@ -21,7 +23,9 @@ TrustHistory _history({
     idVerified: id,
     completedDeals: deals,
     accountAgeDays: ageDays,
-    responseRate: response,
+    responseOpportunities: opp,
+    responsesWithin24h: within,
+    confirmedPenaltyPoints: penalty,
   );
 }
 
@@ -53,7 +57,8 @@ void main() {
           id: true,
           deals: 20,
           ageDays: 730,
-          response: 1,
+          opp: 10,
+          within: 10,
         ),
       );
       expect(r.total, 100);
@@ -106,7 +111,8 @@ void main() {
           id: true,
           deals: 20,
           ageDays: 730,
-          response: 0.8,
+          opp: 10,
+          within: 8,
         ),
       );
       expect(r.breakdown.onTimeReturns, 0);
@@ -146,7 +152,7 @@ void main() {
     });
     test('verification age responsiveness caps', () {
       final r = calculateTrustScore(
-        _history(phone: true, email: true, ageDays: 800, response: 1),
+        _history(phone: true, email: true, ageDays: 800, opp: 10, within: 10),
       );
       expect(r.breakdown.verification, 7);
       expect(r.breakdown.accountAge, 5);
@@ -163,10 +169,35 @@ void main() {
           id: true,
           deals: 60,
           ageDays: 5000,
-          response: 2,
+          opp: 10,
+          within: 20,
         ),
       );
       expect(r.total, lessThanOrEqualTo(100));
+    });
+    test('responsiveness zero history earns 0, confidence scaled', () {
+      expect(calculateTrustScore(_history()).breakdown.responsiveness, 0);
+      expect(
+        calculateTrustScore(_history(opp: 1, within: 1))
+            .breakdown
+            .responsiveness,
+        2,
+      );
+      expect(
+        calculateTrustScore(_history(opp: 10, within: 5))
+            .breakdown
+            .responsiveness,
+        8,
+      );
+    });
+    test('confirmed penalty deducts capped at 20', () {
+      final r = calculateTrustScore(_history(opp: 10, within: 10, penalty: 5));
+      expect(r.breakdown.confirmedPenalty, 5);
+      expect(r.total, 10);
+      expect(
+        calculateTrustScore(_history(penalty: 99)).breakdown.confirmedPenalty,
+        20,
+      );
     });
     test('reviews cap count at 10', () {
       final r = calculateTrustScore(_history(ratings: List.filled(20, 5)));

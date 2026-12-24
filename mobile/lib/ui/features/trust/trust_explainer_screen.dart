@@ -29,12 +29,12 @@ class TrustExplainerScreen extends StatelessWidget {
       (
         'Responsiveness',
         kResponsivenessMax,
-        'Do you answer your neighbors? A share of the requests and messages you respond to.',
+        'Real replies only: 15 × (requests you approve/decline within 24 hours ÷ incoming requests) × confidence (incoming requests ÷ $kResponseFullAt, capped). No incoming requests yet = 0 — never given free. Admin-confirmed reports or damage deduct $kPenaltyPerConfirmed pts each, up to −$kPenaltyMax; open or dismissed reports never deduct.',
       ),
       (
         'Verified profile',
         kVerificationMax,
-        'Four points for a verified phone number, three for a verified email, and three for a government ID check.',
+        'Four points for a verified phone number, three for a verified email, and three for a verified CNIC/ID. Request ID verification from Verification — no CNIC image or number is stored; an admin checks your physical CNIC outside the app before approving.',
       ),
       (
         'Account age',

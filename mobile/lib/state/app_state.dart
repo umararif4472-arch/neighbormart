@@ -710,9 +710,42 @@ class AppState extends ChangeNotifier {
         idVerified: user.idVerified,
         completedDeals: user.stats.completedDeals,
         accountAgeDays: ageDays < 0 ? 0 : ageDays,
-        responseRate: user.responseRate,
+        responseOpportunities: user.trustSignals.responseOpportunities,
+        responsesWithin24h: user.trustSignals.responsesWithin24h,
+        confirmedPenaltyPoints: user.trustSignals.confirmedPenaltyPoints,
       ),
     );
+  }
+
+  void _bumpResponseOpportunity(String ownerId, String requestId) {
+    final i = _users.indexWhere((u) => u.id == ownerId);
+    if (i < 0) return;
+    final u = _users[i];
+    _users[i] = u.copyWith(
+      trustSignals: u.trustSignals.copyWith(
+        responseOpportunities: u.trustSignals.responseOpportunities + 1,
+        lastOpportunityRequestId: requestId,
+      ),
+    );
+  }
+
+  bool _countTimelyResponse(BorrowRequest r) {
+    final responded = r.respondedAt ?? DateTime.now();
+    if (responded.difference(r.createdAt) > const Duration(hours: 24)) {
+      return false;
+    }
+    final ownerId = ownerIdFor(r);
+    final i = _users.indexWhere((u) => u.id == ownerId);
+    if (i >= 0) {
+      final u = _users[i];
+      _users[i] = u.copyWith(
+        trustSignals: u.trustSignals.copyWith(
+          responsesWithin24h: u.trustSignals.responsesWithin24h + 1,
+          lastTimelyResponseRequestId: r.id,
+        ),
+      );
+    }
+    return true;
   }
 
   List<Item> filteredItems({
@@ -818,10 +851,17 @@ class AppState extends ChangeNotifier {
       ),
     );
     _onRequestApproved(r);
+    final updated = _requests.firstWhere((x) => x.id == requestId);
+    final timely = _countTimelyResponse(updated);
     notifyListeners();
     if (liveMode) {
-      final updated = _requests.firstWhere((x) => x.id == requestId);
-      _mirror(LiveSync.instance.updateRequest(updated, ownerIdFor(updated)));
+      _mirror(
+        LiveSync.instance.updateRequest(
+          updated,
+          ownerIdFor(updated),
+          countTimelyResponse: timely,
+        ),
+      );
     }
   }
 
@@ -831,10 +871,17 @@ class AppState extends ChangeNotifier {
     _replaceRequest(
       r.copyWith(status: 'declined', respondedAt: DateTime.now()),
     );
+    final updated = _requests.firstWhere((x) => x.id == requestId);
+    final timely = _countTimelyResponse(updated);
     notifyListeners();
     if (liveMode) {
-      final updated = _requests.firstWhere((x) => x.id == requestId);
-      _mirror(LiveSync.instance.updateRequest(updated, ownerIdFor(updated)));
+      _mirror(
+        LiveSync.instance.updateRequest(
+          updated,
+          ownerIdFor(updated),
+          countTimelyResponse: timely,
+        ),
+      );
     }
   }
 
@@ -1008,6 +1055,7 @@ class AppState extends ChangeNotifier {
       termsVersion: termsExempt ? null : kTermsVersion,
     );
     _requests.insert(0, request);
+    _bumpResponseOpportunity(item.ownerId, request.id);
     notifyListeners();
     if (liveMode) {
       _mirror(LiveSync.instance.createRequest(request, item.ownerId));
@@ -1104,6 +1152,7 @@ class AppState extends ChangeNotifier {
       termsVersion: listing.termsRequired ? kTermsVersion : null,
     );
     _requests.insert(0, request);
+    _bumpResponseOpportunity(listing.ownerId, request.id);
     notifyListeners();
     if (liveMode) {
       _mirror(LiveSync.instance.createRequest(request, listing.ownerId));
@@ -1629,6 +1678,35 @@ class AppState extends ChangeNotifier {
       _mirror(
         LiveSync.instance.updateUserFields(_currentUserId, {
           'emailVerified': true,
+        }),
+      );
+    }
+  }
+
+  /// CNIC/ID verification request: status + timestamp ONLY. No CNIC
+  /// image or number is collected/stored; an admin checks the physical
+  /// CNIC outside the app and approves/rejects in the web Admin panel.
+  void requestIdVerification() {
+    final idx = _users.indexWhere((u) => u.id == _currentUserId);
+    if (idx < 0) return;
+    final me = _users[idx];
+    if (me.idVerified || me.trustSignals.idVerificationStatus == 'pending') {
+      return;
+    }
+    final now = DateTime.now().toIso8601String();
+    _users[idx] = me.copyWith(
+      trustSignals: me.trustSignals.copyWith(
+        idVerificationStatus: 'pending',
+        idVerificationRequestedAt: now,
+      ),
+    );
+    notifyListeners();
+    if (liveMode) {
+      _mirror(
+        LiveSync.instance.updateUserFields(_currentUserId, {
+          'trustSignals.idVerificationStatus': 'pending',
+          'trustSignals.idVerificationRequestedAt': now,
+          'trustSignals.idVerificationReviewedAt': null,
         }),
       );
     }

@@ -65,7 +65,10 @@ export const TRUST_TIERS: readonly TrustTier[] = [
  *        score without ever borrowing anything.
  *   4. Verified profile: 10 pts (4 phone + 3 email + 3 ID).
  *   5. Account age: 5 pts (~1 pt per 146 days, full at ~2 years).
- *   6. Responsiveness: 15 pts × response rate.
+ *   6. Responsiveness: 15 × (responses within 24h ÷ incoming requests)
+ *      × confidence min(requests,10)/10. Zero history earns 0.
+ *   7. Admin-confirmed reports/damage: −5 each, capped −20.
+ *      Open/dismissed/unreviewed reports never deduct.
  */
 export const TRUST_WEIGHTS = {
   ON_TIME_MAX: 30,
@@ -81,6 +84,9 @@ export const TRUST_WEIGHTS = {
   ACCOUNT_AGE_MAX: 5,
   ACCOUNT_AGE_DAYS_PER_POINT: 146, // full marks at ~2 years
   RESPONSIVENESS_MAX: 15,
+  RESPONSE_FULL_AT: 10,
+  PENALTY_PER_CONFIRMED: 5,
+  PENALTY_MAX: 20,
 } as const
 
 function clamp(value: number, min: number, max: number): number {
@@ -139,13 +145,28 @@ export function calculateTrustScore(history: TrustHistory): TrustScoreResult {
     TRUST_WEIGHTS.ACCOUNT_AGE_MAX,
   )
 
-  // 6. Responsiveness — do you answer your neighbors?
-  const responsiveness = Math.round(
-    clamp(history.responseRate, 0, 1) * TRUST_WEIGHTS.RESPONSIVENESS_MAX,
+  // 6. Responsiveness — real incoming-request behaviour, confidence-scaled
+  // so no history (or one lucky reply) cannot earn the full 15.
+  const opportunities = Math.max(0, Math.floor(history.responseOpportunities || 0))
+  const within24h = clamp(Math.floor(history.responsesWithin24h || 0), 0, opportunities)
+  const responsiveness =
+    opportunities <= 0
+      ? 0
+      : Math.round(
+          TRUST_WEIGHTS.RESPONSIVENESS_MAX *
+            (within24h / opportunities) *
+            clamp(opportunities / TRUST_WEIGHTS.RESPONSE_FULL_AT, 0, 1),
+        )
+
+  // 7. Only admin-confirmed reports/damage deduct, capped.
+  const confirmedPenalty = clamp(
+    Math.round(history.confirmedPenaltyPoints || 0),
+    0,
+    TRUST_WEIGHTS.PENALTY_MAX,
   )
 
   const total = clamp(
-    onTimeReturns + reviews + completedDeals + verification + accountAge + responsiveness,
+    onTimeReturns + reviews + completedDeals + verification + accountAge + responsiveness - confirmedPenalty,
     0,
     100,
   )
@@ -153,7 +174,15 @@ export function calculateTrustScore(history: TrustHistory): TrustScoreResult {
   return {
     total,
     tierName: tierForScore(total).name,
-    breakdown: { onTimeReturns, reviews, completedDeals, verification, accountAge, responsiveness },
+    breakdown: {
+      onTimeReturns,
+      reviews,
+      completedDeals,
+      verification,
+      accountAge,
+      responsiveness,
+      confirmedPenalty,
+    },
   }
 }
 
@@ -194,6 +223,8 @@ export function buildTrustHistory(
       user.stats.salesCompleted +
       user.stats.rentalsHosted,
     accountAgeDays: Math.max(0, daysBetween(user.joinedAt, now)),
-    responseRate: user.responseRate,
+    responseOpportunities: user.trustSignals?.responseOpportunities ?? 0,
+    responsesWithin24h: user.trustSignals?.responsesWithin24h ?? 0,
+    confirmedPenaltyPoints: user.trustSignals?.confirmedPenaltyPoints ?? 0,
   }
 }

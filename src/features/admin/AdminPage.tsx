@@ -290,6 +290,22 @@ function ReportsTab({ actorId }: { actorId: string }) {
                     <>
                       <Button
                         size="sm"
+                        variant="danger"
+                        disabled={busy === report.id}
+                        onClick={() =>
+                          void act(
+                            report.id,
+                            async () => {
+                              await safetyApi.resolveReport(actorId, report.id, 'confirm')
+                            },
+                            'Report confirmed — trust penalty applied (-5, max -20)',
+                          )
+                        }
+                      >
+                        Confirm report (-5 trust)
+                      </Button>
+                      <Button
+                        size="sm"
                         variant="secondary"
                         disabled={busy === report.id}
                         onClick={() =>
@@ -562,9 +578,65 @@ function UsersTab({ actorId }: { actorId: string }) {
       (u.email ?? '').toLowerCase().includes(query.trim().toLowerCase()),
   )
 
+  const pendingId = (data?.users ?? []).filter(
+    (u) => !u.idVerified && u.trustSignals?.idVerificationStatus === 'pending',
+  )
   return (
     <TabShell loading={loading} error={error}>
       <div className="flex flex-col gap-4">
+        {pendingId.length > 0 && (
+          <section className="flex flex-col gap-2 rounded-3xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/50">
+            <h2 className="font-display text-base font-bold text-bark">
+              CNIC / ID verification requests ({pendingId.length})
+            </h2>
+            <p className="text-xs text-bark-light">
+              No CNIC image or number is stored. Approve only after checking the person's physical
+              CNIC outside the app. Approval adds the existing +3 ID trust points.
+            </p>
+            <ul className="flex list-none flex-col gap-2">
+              {pendingId.map((u) => (
+                <li key={u.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface p-3">
+                  <span className="min-w-0 flex-1 text-sm font-semibold text-bark">
+                    {u.name}
+                    <span className="block text-xs font-normal text-bark-light">
+                      {u.email ?? 'no email'} · requested{' '}
+                      {u.trustSignals?.idVerificationRequestedAt
+                        ? new Date(u.trustSignals.idVerificationRequestedAt).toLocaleString()
+                        : '—'}
+                    </span>
+                  </span>
+                  <Button
+                    size="sm"
+                    disabled={busy === u.id}
+                    onClick={() =>
+                      void act(
+                        u.id,
+                        async () => { await usersApi.reviewIdVerification(actorId, u.id, true) },
+                        'ID verified (+3 trust)',
+                      )
+                    }
+                  >
+                    Approve ID
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy === u.id}
+                    onClick={() =>
+                      void act(
+                        u.id,
+                        async () => { await usersApi.reviewIdVerification(actorId, u.id, false) },
+                        'ID request rejected',
+                      )
+                    }
+                  >
+                    Reject
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <AdminInput
           aria-label="Search users"
           placeholder="Search by name or email…"

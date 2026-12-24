@@ -246,14 +246,95 @@ service cloud.firestore {
         || photosValid(newData);
     }
 
+
+    // Trust signals protection: counters move only by the exact +1
+    // event increments below; penalty/ID status are admin-only except
+    // the owner's own ID-verification request (-> pending). No CNIC
+    // image/number field exists anywhere in this shape.
+    function tsOf(data) { return data.get('trustSignals', {}); }
+    function tsNum(data, key) { return tsOf(data).get(key, 0); }
+    function tsStr(data, key) { return tsOf(data).get(key, 'none'); }
+    function trustProtectedSame(oldData, newData) {
+      return tsNum(newData, 'confirmedPenaltyPoints') == tsNum(oldData, 'confirmedPenaltyPoints')
+        && tsNum(newData, 'confirmedReportCount') == tsNum(oldData, 'confirmedReportCount')
+        && tsStr(newData, 'idVerificationStatus') == tsStr(oldData, 'idVerificationStatus')
+        && tsOf(newData).get('idVerificationRequestedAt', null) == tsOf(oldData).get('idVerificationRequestedAt', null)
+        && tsOf(newData).get('idVerificationReviewedAt', null) == tsOf(oldData).get('idVerificationReviewedAt', null);
+    }
+    function ownerTrustUpdateOk(uid, oldData, newData) {
+      let lastOppOld = tsOf(oldData).get('lastOpportunityRequestId', null);
+      let lastOppNew = tsOf(newData).get('lastOpportunityRequestId', null);
+      let lastTimelyOld = tsOf(oldData).get('lastTimelyResponseRequestId', null);
+      let lastTimelyNew = tsOf(newData).get('lastTimelyResponseRequestId', null);
+      return newData.get('idVerified', false) == oldData.get('idVerified', false)
+        && (
+          // unchanged counters
+          (trustProtectedSame(oldData, newData)
+            && lastOppNew == lastOppOld && lastTimelyNew == lastTimelyOld
+            && tsNum(newData, 'responseOpportunities') == tsNum(oldData, 'responseOpportunities')
+            && tsNum(newData, 'responsesWithin24h') == tsNum(oldData, 'responsesWithin24h'))
+          // own timely response +1, bound to a real request that moves
+          // pending -> approved/declined in this same batch, counted once
+          || (trustProtectedSame(oldData, newData)
+            && lastOppNew == lastOppOld
+            && tsNum(newData, 'responseOpportunities') == tsNum(oldData, 'responseOpportunities')
+            && tsNum(newData, 'responsesWithin24h') == tsNum(oldData, 'responsesWithin24h') + 1
+            && lastTimelyNew is string && lastTimelyNew != lastTimelyOld
+            && exists(/databases/$(database)/documents/requests/$(lastTimelyNew))
+            && get(/databases/$(database)/documents/requests/$(lastTimelyNew)).data.ownerId == uid
+            && get(/databases/$(database)/documents/requests/$(lastTimelyNew)).data.status == 'pending'
+            && getAfter(/databases/$(database)/documents/requests/$(lastTimelyNew)).data.status in ['approved', 'declined'])
+          // own ID-verification request: -> pending, counters/penalty frozen
+          || (lastOppNew == lastOppOld && lastTimelyNew == lastTimelyOld
+            && tsNum(newData, 'responseOpportunities') == tsNum(oldData, 'responseOpportunities')
+            && tsNum(newData, 'responsesWithin24h') == tsNum(oldData, 'responsesWithin24h')
+            && tsNum(newData, 'confirmedPenaltyPoints') == tsNum(oldData, 'confirmedPenaltyPoints')
+            && tsNum(newData, 'confirmedReportCount') == tsNum(oldData, 'confirmedReportCount')
+            && tsStr(oldData, 'idVerificationStatus') != 'pending'
+            && tsStr(newData, 'idVerificationStatus') == 'pending'
+            && tsOf(newData).get('idVerificationRequestedAt', '') is string
+            && tsOf(newData).get('idVerificationReviewedAt', null) == null)
+        );
+    }
+    function opportunityIncrementOk(uid, oldData, newData) {
+      let lastOppOld = tsOf(oldData).get('lastOpportunityRequestId', null);
+      let lastOppNew = tsOf(newData).get('lastOpportunityRequestId', null);
+      return newData.diff(oldData).affectedKeys().hasOnly(['trustSignals'])
+        && trustProtectedSame(oldData, newData)
+        && tsOf(newData).get('lastTimelyResponseRequestId', null)
+             == tsOf(oldData).get('lastTimelyResponseRequestId', null)
+        && tsNum(newData, 'responseOpportunities') == tsNum(oldData, 'responseOpportunities') + 1
+        && tsNum(newData, 'responsesWithin24h') == tsNum(oldData, 'responsesWithin24h')
+        // bound to a real new request from caller to this owner, once
+        && lastOppNew is string && lastOppNew != lastOppOld
+        && !exists(/databases/$(database)/documents/requests/$(lastOppNew))
+        && existsAfter(/databases/$(database)/documents/requests/$(lastOppNew))
+        && getAfter(/databases/$(database)/documents/requests/$(lastOppNew)).data.ownerId == uid
+        && getAfter(/databases/$(database)/documents/requests/$(lastOppNew)).data.borrowerId == request.auth.uid;
+    }
+    function newProfileTrustOk(data) {
+      return data.get('idVerified', false) != true
+        && tsNum(data, 'responseOpportunities') == 0
+        && tsNum(data, 'responsesWithin24h') == 0
+        && tsNum(data, 'confirmedPenaltyPoints') == 0
+        && tsNum(data, 'confirmedReportCount') == 0
+        && tsStr(data, 'idVerificationStatus') == 'none';
+    }
+
     // --- User profiles -----------------------------------------------------
     match /users/{uid} {
       allow read: if true;
-      allow create: if isUser(uid);
+      allow create: if isUser(uid) && newProfileTrustOk(request.resource.data);
       // Owners manage their own profile but can never change their own
-      // role (no self-promotion to admin).
+      // role, ID-verified flag, penalty, or counters beyond the exact
+      // timely-response +1 / ID-request transitions (ownerTrustUpdateOk).
       allow update: if isUser(uid)
-        && request.resource.data.get('role', 'member') == resource.data.get('role', 'member');
+        && request.resource.data.get('role', 'member') == resource.data.get('role', 'member')
+        && ownerTrustUpdateOk(uid, resource.data, request.resource.data);
+      // Incoming-request fan-out: the requester may add exactly one
+      // response opportunity to the owner's trust counters, nothing else.
+      allow update: if signedIn()
+        && opportunityIncrementOk(uid, resource.data, request.resource.data);
       // Deal-stat fan-out: a deal participant may apply one deal's
       // stat increments to the OTHER party's doc (see statsDeltaOk).
       allow update: if signedIn()
@@ -270,6 +351,11 @@ service cloud.firestore {
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['role']);
+      // Admin trust actions: approve/reject ID verification (idVerified
+      // + status) and apply confirmed-report/damage penalty. Admin-only.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['idVerified', 'trustSignals']);
       // Account deletion (Phase 8): owners may delete their own profile.
       // Admin user management (Phase 9): admins may also delete a profile.
       allow delete: if isUser(uid) || isAdmin();

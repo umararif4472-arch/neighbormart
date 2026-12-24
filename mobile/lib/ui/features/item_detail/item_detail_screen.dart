@@ -303,6 +303,12 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                       points: trust.breakdown.responsiveness,
                       max: 15,
                     ),
+                    if (trust.breakdown.confirmedPenalty > 0)
+                      _BreakdownRow(
+                        label: 'Confirmed report/damage penalty',
+                        points: -trust.breakdown.confirmedPenalty,
+                        max: kPenaltyMax,
+                      ),
                     Row(
                       children: [
                         Expanded(
@@ -532,7 +538,7 @@ class _BreakdownRow extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
-                value: max == 0 ? 0 : points / max,
+                value: max == 0 ? 0 : points.clamp(0, max) / max,
                 minHeight: 8,
                 backgroundColor: Theme.of(context)
                     .colorScheme

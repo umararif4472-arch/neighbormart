@@ -40,6 +40,45 @@ class VerificationScreen extends StatelessWidget {
             verified: me.emailVerified,
             onVerify: () => _askCode(context, isPhone: false),
           ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.badge_outlined,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+              title: const Text('CNIC / ID verification'),
+              subtitle: Text(
+                me.idVerified
+                    ? 'Verified — +3 trust points included.'
+                    : me.trustSignals.idVerificationStatus == 'pending'
+                    ? 'Pending — an admin will check your physical CNIC outside the app, then approve or reject.'
+                    : me.trustSignals.idVerificationStatus == 'rejected'
+                    ? 'Rejected — you can request again. No CNIC image or number is stored.'
+                    : 'Request +3 trust points. No CNIC image or number is uploaded or stored — an admin checks your physical CNIC outside the app before approving.',
+              ),
+              trailing: me.idVerified
+                  ? Icon(
+                      Icons.check_circle,
+                      color: Theme.of(context).colorScheme.secondary,
+                    )
+                  : me.trustSignals.idVerificationStatus == 'pending'
+                  ? const Chip(label: Text('Pending'))
+                  : ElevatedButton(
+                      onPressed: () {
+                        context.read<AppState>().requestIdVerification();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'ID verification requested — show your physical CNIC to an admin.',
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text('Request'),
+                    ),
+            ),
+          ),
           const SizedBox(height: 16),
           Card(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,

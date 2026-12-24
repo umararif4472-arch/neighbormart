@@ -53,6 +53,7 @@ export function seedUsers(): User[] {
       emailVerified: true,
       idVerified: true,
       responseRate: 0.87,
+      trustSignals: { responseOpportunities: 10, responsesWithin24h: 9, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'approved' },
       avgResponseMinutes: 45,
       // Tuned for the tier-up demo: on-time 6/7 → 23 pts, reviews → 12,
       // deals 15 → 11, verified 10, responsiveness 13, age ~4 ≈ 73
@@ -94,6 +95,7 @@ export function seedUsers(): User[] {
       emailVerified: true,
       idVerified: true,
       responseRate: 0.93,
+      trustSignals: { responseOpportunities: 10, responsesWithin24h: 9, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'approved' },
       avgResponseMinutes: 20,
       stats: {
         successfulLends: 23,
@@ -137,6 +139,7 @@ export function seedUsers(): User[] {
       emailVerified: true,
       idVerified: true,
       responseRate: 0.9,
+      trustSignals: { responseOpportunities: 10, responsesWithin24h: 9, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'approved' },
       avgResponseMinutes: 30,
       // 9/10 on-time — even the fix-it guy was late once.
       stats: {
@@ -168,6 +171,7 @@ export function seedUsers(): User[] {
       emailVerified: true,
       idVerified: false,
       responseRate: 0.8,
+      trustSignals: { responseOpportunities: 10, responsesWithin24h: 8, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'none' },
       avgResponseMinutes: 60,
       // 8/9 on-time → 27 pts (Trusted). Her OVERDUE drill return, marked
       // late, makes it 8/10 → 24 pts — the visible late-return demo.
@@ -206,6 +210,7 @@ export function seedUsers(): User[] {
       emailVerified: true,
       idVerified: true,
       responseRate: 0.8,
+      trustSignals: { responseOpportunities: 10, responsesWithin24h: 8, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'approved' },
       avgResponseMinutes: 90,
       stats: {
         successfulLends: 12,
@@ -233,6 +238,7 @@ export function seedUsers(): User[] {
       emailVerified: true,
       idVerified: false,
       responseRate: 0.78,
+      trustSignals: { responseOpportunities: 10, responsesWithin24h: 8, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'none' },
       avgResponseMinutes: 120,
       stats: {
         successfulLends: 6,
@@ -262,6 +268,7 @@ export function seedUsers(): User[] {
       emailVerified: true,
       idVerified: false,
       responseRate: 0.75,
+      trustSignals: { responseOpportunities: 10, responsesWithin24h: 8, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'none' },
       avgResponseMinutes: 150,
       stats: {
         successfulLends: 2,
@@ -289,6 +296,7 @@ export function seedUsers(): User[] {
       emailVerified: true,
       idVerified: false,
       responseRate: 0.72,
+      trustSignals: { responseOpportunities: 10, responsesWithin24h: 7, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'none' },
       avgResponseMinutes: 200,
       stats: {
         successfulLends: 5,
@@ -318,6 +326,7 @@ export function seedUsers(): User[] {
       emailVerified: false,
       idVerified: false,
       responseRate: 0.5,
+      trustSignals: { responseOpportunities: 10, responsesWithin24h: 5, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'none' },
       avgResponseMinutes: 240,
       // One borrow so far — returned a day late. Everyone starts somewhere.
       stats: {

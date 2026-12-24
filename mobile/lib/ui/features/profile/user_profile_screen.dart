@@ -270,6 +270,12 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
                       points: trust.breakdown.responsiveness,
                       max: 15,
                     ),
+                    if (trust.breakdown.confirmedPenalty > 0)
+                      _Bar(
+                        label: 'Confirmed report/damage penalty',
+                        points: -trust.breakdown.confirmedPenalty,
+                        max: kPenaltyMax,
+                      ),
                     Text(
                       'Tap to see how trust works',
                       style: Theme.of(context).textTheme.bodySmall,
@@ -571,7 +577,7 @@ class _Bar extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(
-                value: max == 0 ? 0 : points / max,
+                value: max == 0 ? 0 : points.clamp(0, max) / max,
                 minHeight: 9,
                 backgroundColor: Theme.of(context)
                     .colorScheme

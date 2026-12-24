@@ -1,4 +1,4 @@
-import type { Report, ReportReason, ReportTargetType } from '@/types'
+import { EMPTY_TRUST_SIGNALS, type Report, type ReportReason, type ReportTargetType } from '@/types'
 import { ApiError } from './errors'
 import { clone, getStore, nextId, simulateLatency } from './store'
 import { sanitizeMultiline } from '@/utils/sanitize'
@@ -96,7 +96,7 @@ export async function listOpenReports(actorId: string): Promise<Report[]> {
 export async function resolveReport(
   actorId: string,
   reportId: string,
-  action: 'dismiss' | 'remove-listing',
+  action: 'dismiss' | 'remove-listing' | 'confirm',
 ): Promise<Report> {
   await simulateLatency(150, 300)
   requireAdmin(actorId)
@@ -104,16 +104,30 @@ export async function resolveReport(
   const report = store.reports.find((r) => r.id === reportId)
   if (!report) throw new ApiError('not-found', 'Report not found.')
   if (report.status !== 'open') throw new ApiError('conflict', 'Report already resolved.')
-  if (action === 'remove-listing') {
-    if (report.kind !== 'listing') {
-      throw new ApiError('invalid', 'Only a listing report can remove a listing.')
-    }
-    const listing = store.listings.find((l) => l.id === report.targetId)
-    if (listing) listing.status = 'removed'
-    invalidateListingsCache()
-    report.status = 'actioned'
-  } else {
+  if (action === 'dismiss') {
+    // Unconfirmed/dismissed reports never affect trust.
     report.status = 'dismissed'
+  } else {
+    if (action === 'remove-listing') {
+      if (report.kind !== 'listing') {
+        throw new ApiError('invalid', 'Only a listing report can remove a listing.')
+      }
+      const listing = store.listings.find((l) => l.id === report.targetId)
+      if (listing) listing.status = 'removed'
+      invalidateListingsCache()
+    }
+    // Admin-confirmed report/damage: -5 trust, capped at -20 total.
+    const target = store.users.find((u) => u.id === report.targetOwnerId)
+    if (target) {
+      const signals = target.trustSignals ?? EMPTY_TRUST_SIGNALS
+      target.trustSignals = {
+        ...signals,
+        confirmedPenaltyPoints: Math.min(20, signals.confirmedPenaltyPoints + 5),
+        confirmedReportCount: signals.confirmedReportCount + 1,
+      }
+      invalidateUsersCache([target.id])
+    }
+    report.status = 'actioned'
   }
   return clone(report)
 }

@@ -16,6 +16,7 @@ class TrustBreakdown {
   final int verification;
   final int accountAge;
   final int responsiveness;
+  final int confirmedPenalty;
   const TrustBreakdown({
     required this.onTimeReturns,
     required this.reviews,
@@ -23,6 +24,7 @@ class TrustBreakdown {
     required this.verification,
     required this.accountAge,
     required this.responsiveness,
+    this.confirmedPenalty = 0,
   });
 }
 
@@ -46,7 +48,9 @@ class TrustHistory {
   final bool idVerified;
   final int completedDeals;
   final int accountAgeDays;
-  final double responseRate;
+  final int responseOpportunities;
+  final int responsesWithin24h;
+  final int confirmedPenaltyPoints;
   const TrustHistory({
     required this.onTimeReturns,
     required this.totalReturns,
@@ -56,7 +60,9 @@ class TrustHistory {
     this.idVerified = false,
     this.completedDeals = 0,
     required this.accountAgeDays,
-    required this.responseRate,
+    this.responseOpportunities = 0,
+    this.responsesWithin24h = 0,
+    this.confirmedPenaltyPoints = 0,
   });
 }
 
@@ -73,6 +79,9 @@ const int kIdPoints = 3;
 const int kAccountAgeMax = 5;
 const int kAccountAgeDaysPerPoint = 146;
 const int kResponsivenessMax = 15;
+const int kResponseFullAt = 10;
+const int kPenaltyPerConfirmed = 5;
+const int kPenaltyMax = 20;
 
 double _clampD(double v, double lo, double hi) => math.min(hi, math.max(lo, v));
 int _clampI(int v, int lo, int hi) => math.min(hi, math.max(lo, v));
@@ -137,8 +146,19 @@ TrustScoreResult calculateTrustScore(TrustHistory history) {
     kAccountAgeMax,
   );
 
-  final responsiveness =
-      (_clampD(history.responseRate, 0, 1) * kResponsivenessMax).round();
+  final opportunities = math.max(0, history.responseOpportunities);
+  final within24h = _clampI(history.responsesWithin24h, 0, opportunities);
+  final responsiveness = opportunities <= 0
+      ? 0
+      : (kResponsivenessMax *
+                (within24h / opportunities) *
+                _clampD(opportunities / kResponseFullAt, 0, 1))
+            .round();
+  final confirmedPenalty = _clampI(
+    history.confirmedPenaltyPoints,
+    0,
+    kPenaltyMax,
+  );
 
   final total = _clampI(
     onTime +
@@ -146,7 +166,8 @@ TrustScoreResult calculateTrustScore(TrustHistory history) {
         completedDeals +
         verification +
         accountAge +
-        responsiveness,
+        responsiveness -
+        confirmedPenalty,
     0,
     100,
   );
@@ -160,6 +181,7 @@ TrustScoreResult calculateTrustScore(TrustHistory history) {
       verification: verification,
       accountAge: accountAge,
       responsiveness: responsiveness,
+      confirmedPenalty: confirmedPenalty,
     ),
   );
 }

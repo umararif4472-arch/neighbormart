@@ -71,7 +71,8 @@ export async function ensureUserProfile(
     phoneVerified: false,
     emailVerified: fbUser.emailVerified,
     idVerified: false,
-    responseRate: 1,
+    responseRate: 0,
+    trustSignals: { responseOpportunities: 0, responsesWithin24h: 0, confirmedPenaltyPoints: 0, confirmedReportCount: 0, idVerificationStatus: 'none', idVerificationRequestedAt: null, idVerificationReviewedAt: null },
     avgResponseMinutes: 60,
     stats: {
       successfulLends: 0,

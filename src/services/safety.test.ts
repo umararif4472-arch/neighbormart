@@ -55,9 +55,41 @@ describe('reports + moderation', () => {
     })
     const dismissed = await safetyApi.resolveReport('u-maya', report2.id, 'dismiss')
     expect(dismissed.status).toBe('dismissed')
+    // Remove-listing was admin-confirmed (-5); dismiss adds nothing.
+    const marcus = getStore().users.find((u) => u.id === 'u-marcus')
+    expect(marcus?.trustSignals?.confirmedPenaltyPoints).toBe(5)
+    expect(marcus?.trustSignals?.confirmedReportCount).toBe(1)
+    // Explicit confirm (report/damage) adds another -5.
+    const report3 = await safetyApi.createReport('u-tom', {
+      targetType: 'user',
+      targetId: 'u-marcus',
+      reason: 'safety',
+      details: 'Confirmed damage claim.',
+    })
+    await safetyApi.resolveReport('u-maya', report3.id, 'confirm')
+    expect(marcus?.trustSignals?.confirmedPenaltyPoints).toBe(10)
+    expect(marcus?.trustSignals?.confirmedReportCount).toBe(2)
     await expect(safetyApi.resolveReport('u-maya', report2.id, 'dismiss')).rejects.toThrow(
       /already resolved/,
     )
+  })
+})
+
+describe('CNIC/ID verification (status only, no document stored)', () => {
+  it('user requests, only admin approves/rejects', async () => {
+    const requested = await usersApi.requestIdVerification('u-priya', 'u-priya')
+    expect(requested.trustSignals?.idVerificationStatus).toBe('pending')
+    expect(requested.idVerified).toBe(false)
+    await expect(usersApi.requestIdVerification('u-priya', 'u-priya')).rejects.toThrow(/pending/)
+    await expect(usersApi.reviewIdVerification('u-tom', 'u-priya', true)).rejects.toThrow(/admins/)
+    const approved = await usersApi.reviewIdVerification('u-maya', 'u-priya', true)
+    expect(approved.idVerified).toBe(true)
+    expect(approved.trustSignals?.idVerificationStatus).toBe('approved')
+    // Reject path
+    await usersApi.requestIdVerification('u-sana', 'u-sana')
+    const rejected = await usersApi.reviewIdVerification('u-maya', 'u-sana', false)
+    expect(rejected.idVerified).toBe(false)
+    expect(rejected.trustSignals?.idVerificationStatus).toBe('rejected')
   })
 })
 

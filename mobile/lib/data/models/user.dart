@@ -59,6 +59,85 @@ class UserBadge {
   });
 }
 
+/// Public additive trust signals. No CNIC image/number is stored —
+/// ID verification is status + timestamps only; admin checks the
+/// physical CNIC outside the app before approval.
+class TrustSignals {
+  final int responseOpportunities;
+  final int responsesWithin24h;
+  final int confirmedPenaltyPoints;
+  final int confirmedReportCount;
+  final String idVerificationStatus; // none|pending|approved|rejected
+  final String? idVerificationRequestedAt;
+  final String? idVerificationReviewedAt;
+  final String? lastOpportunityRequestId;
+  final String? lastTimelyResponseRequestId;
+  const TrustSignals({
+    this.responseOpportunities = 0,
+    this.responsesWithin24h = 0,
+    this.confirmedPenaltyPoints = 0,
+    this.confirmedReportCount = 0,
+    this.idVerificationStatus = 'none',
+    this.idVerificationRequestedAt,
+    this.idVerificationReviewedAt,
+    this.lastOpportunityRequestId,
+    this.lastTimelyResponseRequestId,
+  });
+  TrustSignals copyWith({
+    int? responseOpportunities,
+    int? responsesWithin24h,
+    int? confirmedPenaltyPoints,
+    int? confirmedReportCount,
+    String? idVerificationStatus,
+    String? idVerificationRequestedAt,
+    String? idVerificationReviewedAt,
+    String? lastOpportunityRequestId,
+    String? lastTimelyResponseRequestId,
+  }) => TrustSignals(
+    responseOpportunities: responseOpportunities ?? this.responseOpportunities,
+    responsesWithin24h: responsesWithin24h ?? this.responsesWithin24h,
+    confirmedPenaltyPoints:
+        confirmedPenaltyPoints ?? this.confirmedPenaltyPoints,
+    confirmedReportCount: confirmedReportCount ?? this.confirmedReportCount,
+    idVerificationStatus: idVerificationStatus ?? this.idVerificationStatus,
+    idVerificationRequestedAt:
+        idVerificationRequestedAt ?? this.idVerificationRequestedAt,
+    idVerificationReviewedAt:
+        idVerificationReviewedAt ?? this.idVerificationReviewedAt,
+    lastOpportunityRequestId:
+        lastOpportunityRequestId ?? this.lastOpportunityRequestId,
+    lastTimelyResponseRequestId:
+        lastTimelyResponseRequestId ?? this.lastTimelyResponseRequestId,
+  );
+  Map<String, dynamic> toMap() => {
+    'responseOpportunities': responseOpportunities,
+    'responsesWithin24h': responsesWithin24h,
+    'confirmedPenaltyPoints': confirmedPenaltyPoints,
+    'confirmedReportCount': confirmedReportCount,
+    'idVerificationStatus': idVerificationStatus,
+    'idVerificationRequestedAt': idVerificationRequestedAt,
+    'idVerificationReviewedAt': idVerificationReviewedAt,
+    'lastOpportunityRequestId': lastOpportunityRequestId,
+    'lastTimelyResponseRequestId': lastTimelyResponseRequestId,
+  };
+  factory TrustSignals.fromMap(Map<String, dynamic>? map) {
+    if (map == null) return const TrustSignals();
+    int n(String k) => (map[k] as num?)?.toInt() ?? 0;
+    return TrustSignals(
+      responseOpportunities: n('responseOpportunities'),
+      responsesWithin24h: n('responsesWithin24h'),
+      confirmedPenaltyPoints: n('confirmedPenaltyPoints'),
+      confirmedReportCount: n('confirmedReportCount'),
+      idVerificationStatus: map['idVerificationStatus'] as String? ?? 'none',
+      idVerificationRequestedAt: map['idVerificationRequestedAt'] as String?,
+      idVerificationReviewedAt: map['idVerificationReviewedAt'] as String?,
+      lastOpportunityRequestId: map['lastOpportunityRequestId'] as String?,
+      lastTimelyResponseRequestId:
+          map['lastTimelyResponseRequestId'] as String?,
+    );
+  }
+}
+
 class AppUser {
   final String id;
   final String name;
@@ -93,6 +172,7 @@ class AppUser {
   /// Government/CNIC-style ID check — strongest verification signal.
   final bool idVerified;
   final double responseRate;
+  final TrustSignals trustSignals;
   final int avgResponseMinutes;
   final UserStats stats;
   final List<UserBadge> badges;
@@ -114,6 +194,7 @@ class AppUser {
     required this.emailVerified,
     this.idVerified = false,
     required this.responseRate,
+    this.trustSignals = const TrustSignals(),
     required this.avgResponseMinutes,
     required this.stats,
     required this.badges,
@@ -131,6 +212,7 @@ class AppUser {
     bool? emailVerified,
     bool? idVerified,
     bool? onboardingCompleted,
+    TrustSignals? trustSignals,
     List<String>? interests,
     List<String>? blockedUserIds,
   }) {
@@ -152,6 +234,7 @@ class AppUser {
       emailVerified: emailVerified ?? this.emailVerified,
       idVerified: idVerified ?? this.idVerified,
       responseRate: responseRate,
+      trustSignals: trustSignals ?? this.trustSignals,
       avgResponseMinutes: avgResponseMinutes,
       stats: stats ?? this.stats,
       badges: badges,

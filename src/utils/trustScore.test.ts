@@ -21,7 +21,9 @@ function history(overrides: Partial<Parameters<typeof calculateTrustScore>[0]> =
     idVerified: false,
     completedDeals: 0,
     accountAgeDays: 0,
-    responseRate: 0,
+    responseOpportunities: 0,
+    responsesWithin24h: 0,
+    confirmedPenaltyPoints: 0,
     ...overrides,
   }
 }
@@ -69,7 +71,8 @@ describe('calculateTrustScore', () => {
         idVerified: true,
         completedDeals: 20,
         accountAgeDays: 730,
-        responseRate: 1,
+        responseOpportunities: 10,
+        responsesWithin24h: 10,
       }),
     )
     expect(result.total).toBe(100)
@@ -103,12 +106,43 @@ describe('calculateTrustScore', () => {
         emailVerified: true,
         idVerified: true,
         accountAgeDays: 800,
-        responseRate: 1,
+        responseOpportunities: 10,
+        responsesWithin24h: 10,
       }),
     )
     expect(result.breakdown.verification).toBe(10)
     expect(result.breakdown.accountAge).toBe(5)
     expect(result.breakdown.responsiveness).toBe(15)
+  })
+
+  it('responsiveness is real and confidence-scaled: zero history earns 0', () => {
+    expect(calculateTrustScore(history()).breakdown.responsiveness).toBe(0)
+    // 1/1 timely but only 1 opportunity: 15 x 1 x 0.1 = 2 (rounded)
+    expect(
+      calculateTrustScore(history({ responseOpportunities: 1, responsesWithin24h: 1 })).breakdown
+        .responsiveness,
+    ).toBe(2)
+    // 5/10 timely at full confidence: 15 x 0.5 = 8
+    expect(
+      calculateTrustScore(history({ responseOpportunities: 10, responsesWithin24h: 5 })).breakdown
+        .responsiveness,
+    ).toBe(8)
+    expect(
+      calculateTrustScore(history({ responseOpportunities: 20, responsesWithin24h: 20 })).breakdown
+        .responsiveness,
+    ).toBe(15)
+  })
+
+  it('admin-confirmed penalty deducts, capped at 20', () => {
+    const base = { responseOpportunities: 10, responsesWithin24h: 10 }
+    expect(calculateTrustScore(history(base)).total).toBe(15)
+    const penalized = calculateTrustScore(history({ ...base, confirmedPenaltyPoints: 5 }))
+    expect(penalized.breakdown.confirmedPenalty).toBe(5)
+    expect(penalized.total).toBe(10)
+    expect(
+      calculateTrustScore(history({ ...base, confirmedPenaltyPoints: 99 })).breakdown
+        .confirmedPenalty,
+    ).toBe(20)
   })
 
   it('verification is split: phone 4 + email 3 + ID 3', () => {
@@ -133,7 +167,8 @@ describe('completed deals (the seller/renter factor)', () => {
         reviewsReceived: Array.from({ length: 10 }, () => ({ rating: 5 })),
         phoneVerified: true,
         idVerified: true,
-        responseRate: 1,
+        responseOpportunities: 10,
+        responsesWithin24h: 10,
       }),
     )
     // 0 on-time + 25 reviews + 15 deals + 7 verification + 0 age + 15 responsiveness

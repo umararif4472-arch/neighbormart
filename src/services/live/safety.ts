@@ -94,7 +94,7 @@ export async function listOpenReports(actorId: string): Promise<Report[]> {
 export async function resolveReport(
   actorId: string,
   reportId: string,
-  action: 'dismiss' | 'remove-listing',
+  action: 'dismiss' | 'remove-listing' | 'confirm',
 ): Promise<Report> {
   await requireAdmin(actorId)
   const db = getDb()
@@ -104,18 +104,33 @@ export async function resolveReport(
   if (!report) throw new ApiError('not-found', 'Report not found.')
   if (report.status !== 'open') throw new ApiError('conflict', 'Report already resolved.')
   const batch = writeBatch(db)
+  if (action === 'dismiss') {
+    // Unconfirmed/dismissed reports never affect trust.
+    batch.update(ref, { status: 'dismissed' })
+    await batch.commit()
+    return { ...report, status: 'dismissed' }
+  }
   if (action === 'remove-listing') {
     if (report.kind !== 'listing') {
       throw new ApiError('invalid', 'Only a listing report can remove a listing.')
     }
     batch.update(doc(db, COLLECTIONS.listings, report.targetId), { status: 'removed' })
-    batch.update(ref, { status: 'actioned' })
-    await batch.commit()
-    return { ...report, status: 'actioned' }
   }
-  batch.update(ref, { status: 'dismissed' })
+  // Admin-confirmed report/damage: -5 trust, capped at -20 total.
+  // Only this admin path writes the penalty (rules enforce it).
+  if (report.targetOwnerId) {
+    const targetSnap = await getDoc(doc(db, COLLECTIONS.users, report.targetOwnerId))
+    const signals = (targetSnap.data()?.trustSignals ?? {}) as Record<string, unknown>
+    const penalty = typeof signals.confirmedPenaltyPoints === 'number' ? signals.confirmedPenaltyPoints : 0
+    const count = typeof signals.confirmedReportCount === 'number' ? signals.confirmedReportCount : 0
+    batch.update(doc(db, COLLECTIONS.users, report.targetOwnerId), {
+      'trustSignals.confirmedPenaltyPoints': Math.min(20, penalty + 5),
+      'trustSignals.confirmedReportCount': count + 1,
+    })
+  }
+  batch.update(ref, { status: 'actioned' })
   await batch.commit()
-  return { ...report, status: 'dismissed' }
+  return { ...report, status: 'actioned' }
 }
 
 /**

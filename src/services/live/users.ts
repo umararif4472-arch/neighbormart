@@ -251,3 +251,53 @@ export async function assertNotSuspendedLive(userId: string): Promise<void> {
     )
   }
 }
+
+/**
+ * CNIC/ID verification request — status + timestamps ONLY. No CNIC
+ * image or number is collected or stored; an admin checks the
+ * physical CNIC outside the app, then approves/rejects in Admin.
+ * Firestore rules enforce: owner may only move own status to
+ * pending; only admin may approve/reject or set idVerified.
+ */
+export async function requestIdVerification(userId: string, actorId: string): Promise<User> {
+  if (userId !== actorId) throw new ApiError('forbidden', 'Only the account owner can request ID verification.')
+  const user = await loadUser(userId)
+  if (!user) throw new ApiError('not-found', 'User not found.')
+  if (user.idVerified) throw new ApiError('conflict', 'Your ID is already verified.')
+  if (user.trustSignals?.idVerificationStatus === 'pending')
+    throw new ApiError('conflict', 'Your ID verification request is already pending.')
+  const requestedAt = new Date().toISOString()
+  await updateDoc(doc(getDb(), COLLECTIONS.users, userId), {
+    'trustSignals.idVerificationStatus': 'pending',
+    'trustSignals.idVerificationRequestedAt': requestedAt,
+    'trustSignals.idVerificationReviewedAt': null,
+  })
+  invalidateUsersCache([userId])
+  const updated = await loadUser(userId)
+  if (!updated) throw new ApiError('not-found', 'User not found.')
+  cacheUser(updated)
+  return updated
+}
+
+export async function reviewIdVerification(
+  actorId: string,
+  userId: string,
+  approved: boolean,
+): Promise<User> {
+  const actor = await loadUser(actorId)
+  if (actor?.role !== 'admin') throw new ApiError('forbidden', 'Only admins can review ID verification.')
+  const user = await loadUser(userId)
+  if (!user) throw new ApiError('not-found', 'User not found.')
+  if (user.trustSignals?.idVerificationStatus !== 'pending')
+    throw new ApiError('conflict', 'No pending ID verification request for this user.')
+  await updateDoc(doc(getDb(), COLLECTIONS.users, userId), {
+    idVerified: approved,
+    'trustSignals.idVerificationStatus': approved ? 'approved' : 'rejected',
+    'trustSignals.idVerificationReviewedAt': new Date().toISOString(),
+  })
+  invalidateUsersCache([userId])
+  const updated = await loadUser(userId)
+  if (!updated) throw new ApiError('not-found', 'User not found.')
+  cacheUser(updated)
+  return updated
+}

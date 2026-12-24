@@ -152,7 +152,8 @@ class FirebaseAuthService {
       'phoneVerified': false,
       'emailVerified': fbUser.emailVerified,
       'idVerified': false,
-      'responseRate': 1.0,
+      'responseRate': 0.0,
+      'trustSignals': const TrustSignals().toMap(),
       'avgResponseMinutes': 60,
       'stats': {
         'successfulLends': 0,
@@ -266,7 +267,10 @@ class FirebaseAuthService {
       phoneVerified: data['phoneVerified'] as bool? ?? false,
       emailVerified: data['emailVerified'] as bool? ?? false,
       idVerified: data['idVerified'] as bool? ?? false,
-      responseRate: (data['responseRate'] as num?)?.toDouble() ?? 1,
+      responseRate: (data['responseRate'] as num?)?.toDouble() ?? 0,
+      trustSignals: TrustSignals.fromMap(
+        (data['trustSignals'] as Map?)?.cast<String, dynamic>(),
+      ),
       avgResponseMinutes: (data['avgResponseMinutes'] as num?)?.toInt() ?? 60,
       stats: UserStats(
         successfulLends: stat('successfulLends'),

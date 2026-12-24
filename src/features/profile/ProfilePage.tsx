@@ -115,6 +115,60 @@ function ContactPrefsCard({ user }: { user: User }) {
   )
 }
 
+function IdVerificationCard({ user }: { user: User }) {
+  const { dispatch } = useApp()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const status = user.idVerified
+    ? 'approved'
+    : (user.trustSignals?.idVerificationStatus ?? 'none')
+  async function request() {
+    setBusy(true)
+    setError(null)
+    try {
+      const updated = await usersApi.requestIdVerification(user.id, user.id)
+      dispatch({ type: 'USERS_UPSERTED', users: [updated] })
+    } catch (err) {
+      setError(toErrorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <section
+      aria-labelledby="id-verification"
+      className="flex flex-col gap-3 rounded-3xl border border-bark/10 bg-surface p-5 shadow-sm"
+    >
+      <div>
+        <h2 id="id-verification" className="font-display text-lg font-bold text-bark">
+          CNIC / ID verification {status === 'approved' ? '✓' : ''}
+        </h2>
+        <p className="mt-0.5 text-sm text-bark-light">
+          {status === 'approved'
+            ? 'Your ID is verified — the +3 trust points are included in your score.'
+            : status === 'pending'
+              ? 'Request pending. An admin will check your physical CNIC outside the app, then approve or reject here.'
+              : status === 'rejected'
+                ? 'Your last request was rejected. You can request again after showing your physical CNIC to an admin.'
+                : 'Request verification for +3 trust points. No CNIC image or number is uploaded or stored — an admin checks your physical CNIC outside the app before approving.'}
+        </p>
+      </div>
+      {error && (
+        <p role="alert" className="rounded-2xl bg-red-50 dark:bg-red-950/60 px-3 py-2 text-sm font-medium text-red-700 dark:text-red-300">
+          {error}
+        </p>
+      )}
+      {status !== 'approved' && status !== 'pending' && (
+        <div>
+          <Button size="sm" loading={busy} onClick={() => void request()}>
+            Request ID verification
+          </Button>
+        </div>
+      )}
+    </section>
+  )
+}
+
 export function ProfilePage() {
   const { id } = useParams<{ id: string }>()
   const { state, dispatch } = useApp()
@@ -254,6 +308,7 @@ export function ProfilePage() {
 
       {/* Contact preferences — only on your own profile (Phase 5) */}
       {state.currentUser?.id === user.id && <ContactPrefsCard user={user} />}
+      {state.currentUser?.id === user.id && <IdVerificationCard user={user} />}
 
       {/* Safety: report/block on others, block list + delete on your own (Phase 8) */}
       {state.currentUser?.id === user.id ? (

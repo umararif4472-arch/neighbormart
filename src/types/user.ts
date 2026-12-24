@@ -11,6 +11,8 @@ export interface TrustBreakdown {
   verification: number
   accountAge: number
   responsiveness: number
+  /** Deduction from admin-confirmed reports/damage (0–20). */
+  confirmedPenalty: number
 }
 
 /** Result of running the trust score calculation over a user's history. */
@@ -44,8 +46,45 @@ export interface TrustHistory {
   completedDeals: number
   /** Days since the user joined. */
   accountAgeDays: number
-  /** Share of messages/requests the user responded to, 0–1. */
-  responseRate: number
+  /** Incoming requests that gave the user a chance to respond. */
+  responseOpportunities: number
+  /** Of those, owner approve/decline responses within 24 hours. */
+  responsesWithin24h: number
+  /** Admin-confirmed report/damage deduction, capped at 20. */
+  confirmedPenaltyPoints: number
+}
+
+export type IdVerificationStatus = 'none' | 'pending' | 'approved' | 'rejected'
+
+/**
+ * Public, additive trust signals. No CNIC image or number is ever
+ * stored — ID verification is only a request/review status + times;
+ * an admin checks the physical CNIC outside the app before approval.
+ */
+export interface TrustSignals {
+  responseOpportunities: number
+  responsesWithin24h: number
+  confirmedPenaltyPoints: number
+  confirmedReportCount: number
+  idVerificationStatus: IdVerificationStatus
+  idVerificationRequestedAt?: ISODateString | null
+  idVerificationReviewedAt?: ISODateString | null
+  /** Anti-spam binding: last request counted as an opportunity. */
+  lastOpportunityRequestId?: string | null
+  /** Anti-spam binding: last request counted as a timely response. */
+  lastTimelyResponseRequestId?: string | null
+}
+
+export const EMPTY_TRUST_SIGNALS: TrustSignals = {
+  responseOpportunities: 0,
+  responsesWithin24h: 0,
+  confirmedPenaltyPoints: 0,
+  confirmedReportCount: 0,
+  idVerificationStatus: 'none',
+  idVerificationRequestedAt: null,
+  idVerificationReviewedAt: null,
+  lastOpportunityRequestId: null,
+  lastTimelyResponseRequestId: null,
 }
 
 /** Milestone achievements shown on the profile. */
@@ -120,8 +159,9 @@ export interface User {
    * the client (rules prevent self-promotion).
    */
   role?: 'admin' | 'member'
-  /** 0–1 */
+  /** Legacy display field; trust now uses trustSignals counters. */
   responseRate: number
+  trustSignals?: TrustSignals
   /** Average response time in minutes ("typically replies in ~45 min"). */
   avgResponseMinutes: number
   stats: UserStats

@@ -214,18 +214,42 @@ class LiveSync {
 
   Future<void> createRequest(BorrowRequest request, String ownerId) async {
     if (!active) return;
-    await _db
-        .collection('requests')
-        .doc(request.id)
-        .set(request.toFirestoreMap(ownerId));
+    final batch = _db.batch();
+    batch.set(
+      _db.collection('requests').doc(request.id),
+      request.toFirestoreMap(ownerId),
+    );
+    // Real responsiveness: incoming request = one owner opportunity.
+    batch.update(_db.collection('users').doc(ownerId), {
+      'trustSignals.responseOpportunities': FieldValue.increment(1),
+      'trustSignals.lastOpportunityRequestId': request.id,
+    });
+    await batch.commit();
   }
 
-  Future<void> updateRequest(BorrowRequest request, String ownerId) async {
+  Future<void> updateRequest(
+    BorrowRequest request,
+    String ownerId, {
+    bool countTimelyResponse = false,
+  }) async {
     if (!active) return;
-    await _db
-        .collection('requests')
-        .doc(request.id)
-        .update(request.toFirestoreMap(ownerId));
+    if (!countTimelyResponse) {
+      await _db
+          .collection('requests')
+          .doc(request.id)
+          .update(request.toFirestoreMap(ownerId));
+      return;
+    }
+    final batch = _db.batch();
+    batch.update(
+      _db.collection('requests').doc(request.id),
+      request.toFirestoreMap(ownerId),
+    );
+    batch.update(_db.collection('users').doc(ownerId), {
+      'trustSignals.responsesWithin24h': FieldValue.increment(1),
+      'trustSignals.lastTimelyResponseRequestId': request.id,
+    });
+    await batch.commit();
   }
 
   /// The multi-document transition batches, mirroring web requests.ts:
@@ -326,6 +350,9 @@ class LiveSync {
     if (!active) return;
     final issue = request.issue;
     if (issue == null) return;
+    final recipientId = issue.reportedBy == ownerId
+        ? request.borrowerId
+        : ownerId;
     final batch = _db.batch();
     batch.update(_db.collection('requests').doc(request.id), {
       'issue': {
@@ -338,6 +365,9 @@ class LiveSync {
     final reportRef = _db.collection('reports').doc();
     batch.set(reportRef, {
       'kind': 'borrow-issue',
+      'targetId': request.id,
+      'targetOwnerId': recipientId,
+      'details': issue.note,
       'requestId': request.id,
       'listingId': request.itemId,
       'reportedBy': issue.reportedBy,
@@ -347,9 +377,6 @@ class LiveSync {
       'createdAt': issue.reportedAt.toIso8601String(),
     });
     await batch.commit();
-    final recipientId = issue.reportedBy == ownerId
-        ? request.borrowerId
-        : ownerId;
     await notifyUser(
       userId: recipientId,
       type: 'issue-reported',

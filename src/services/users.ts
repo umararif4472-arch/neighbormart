@@ -1,4 +1,4 @@
-import type { User } from '@/types'
+import { EMPTY_TRUST_SIGNALS, type User } from '@/types'
 import { ApiError } from './errors'
 import { clone, simulateLatency, getStore } from './store'
 import { validateOnboarding, type OnboardingDraft } from '@/utils/onboarding'
@@ -150,6 +150,51 @@ export async function setBlocked(
   if (blocked) current.add(targetId)
   else current.delete(targetId)
   user.blockedUserIds = [...current]
+  userCache.set(user.id, clone(user))
+  return clone(user)
+}
+
+/**
+ * CNIC/ID verification request — status + timestamps ONLY. No CNIC
+ * image or number is collected or stored; an admin checks the
+ * physical CNIC outside the app, then approves/rejects in Admin.
+ */
+export async function requestIdVerification(userId: string, actorId: string): Promise<User> {
+  await simulateLatency(120, 250)
+  if (userId !== actorId) throw new ApiError('forbidden', 'Only the account owner can request ID verification.')
+  const user = getStore().users.find((u) => u.id === userId)
+  if (!user) throw new ApiError('not-found', 'User not found.')
+  if (user.idVerified) throw new ApiError('conflict', 'Your ID is already verified.')
+  if (user.trustSignals?.idVerificationStatus === 'pending')
+    throw new ApiError('conflict', 'Your ID verification request is already pending.')
+  user.trustSignals = {
+    ...(user.trustSignals ?? EMPTY_TRUST_SIGNALS),
+    idVerificationStatus: 'pending',
+    idVerificationRequestedAt: new Date().toISOString(),
+    idVerificationReviewedAt: null,
+  }
+  userCache.set(user.id, clone(user))
+  return clone(user)
+}
+
+export async function reviewIdVerification(
+  actorId: string,
+  userId: string,
+  approved: boolean,
+): Promise<User> {
+  await simulateLatency(120, 250)
+  const actor = getStore().users.find((u) => u.id === actorId)
+  if (actor?.role !== 'admin') throw new ApiError('forbidden', 'Only admins can review ID verification.')
+  const user = getStore().users.find((u) => u.id === userId)
+  if (!user) throw new ApiError('not-found', 'User not found.')
+  if (user.trustSignals?.idVerificationStatus !== 'pending')
+    throw new ApiError('conflict', 'No pending ID verification request for this user.')
+  user.idVerified = approved
+  user.trustSignals = {
+    ...(user.trustSignals ?? EMPTY_TRUST_SIGNALS),
+    idVerificationStatus: approved ? 'approved' : 'rejected',
+    idVerificationReviewedAt: new Date().toISOString(),
+  }
   userCache.set(user.id, clone(user))
   return clone(user)
 }

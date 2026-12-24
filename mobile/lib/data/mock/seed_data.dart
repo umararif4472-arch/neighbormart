@@ -34,6 +34,11 @@ List<AppUser> seedUsers() {
       phoneVerified: true,
       emailVerified: true,
       responseRate: 0.87,
+      trustSignals: const TrustSignals(
+        responseOpportunities: 10,
+        responsesWithin24h: 9,
+        idVerificationStatus: 'none',
+      ),
       avgResponseMinutes: 45,
       stats: const UserStats(
         successfulLends: 8,
@@ -69,6 +74,11 @@ List<AppUser> seedUsers() {
       phoneVerified: true,
       emailVerified: true,
       responseRate: 0.93,
+      trustSignals: const TrustSignals(
+        responseOpportunities: 10,
+        responsesWithin24h: 9,
+        idVerificationStatus: 'none',
+      ),
       avgResponseMinutes: 20,
       stats: const UserStats(
         successfulLends: 23,
@@ -110,6 +120,11 @@ List<AppUser> seedUsers() {
       phoneVerified: true,
       emailVerified: true,
       responseRate: 0.9,
+      trustSignals: const TrustSignals(
+        responseOpportunities: 10,
+        responsesWithin24h: 9,
+        idVerificationStatus: 'none',
+      ),
       avgResponseMinutes: 30,
       stats: const UserStats(
         successfulLends: 19,
@@ -145,6 +160,11 @@ List<AppUser> seedUsers() {
       phoneVerified: false,
       emailVerified: true,
       responseRate: 0.8,
+      trustSignals: const TrustSignals(
+        responseOpportunities: 10,
+        responsesWithin24h: 8,
+        idVerificationStatus: 'none',
+      ),
       avgResponseMinutes: 60,
       stats: const UserStats(
         successfulLends: 9,
@@ -180,6 +200,11 @@ List<AppUser> seedUsers() {
       phoneVerified: true,
       emailVerified: true,
       responseRate: 0.8,
+      trustSignals: const TrustSignals(
+        responseOpportunities: 10,
+        responsesWithin24h: 8,
+        idVerificationStatus: 'none',
+      ),
       avgResponseMinutes: 90,
       stats: const UserStats(
         successfulLends: 12,
@@ -209,6 +234,11 @@ List<AppUser> seedUsers() {
       phoneVerified: false,
       emailVerified: true,
       responseRate: 0.78,
+      trustSignals: const TrustSignals(
+        responseOpportunities: 10,
+        responsesWithin24h: 8,
+        idVerificationStatus: 'none',
+      ),
       avgResponseMinutes: 120,
       stats: const UserStats(
         successfulLends: 6,
@@ -238,6 +268,11 @@ List<AppUser> seedUsers() {
       phoneVerified: false,
       emailVerified: true,
       responseRate: 0.75,
+      trustSignals: const TrustSignals(
+        responseOpportunities: 10,
+        responsesWithin24h: 8,
+        idVerificationStatus: 'none',
+      ),
       avgResponseMinutes: 150,
       stats: const UserStats(
         successfulLends: 2,
@@ -260,6 +295,11 @@ List<AppUser> seedUsers() {
       phoneVerified: false,
       emailVerified: true,
       responseRate: 0.72,
+      trustSignals: const TrustSignals(
+        responseOpportunities: 10,
+        responsesWithin24h: 7,
+        idVerificationStatus: 'none',
+      ),
       avgResponseMinutes: 200,
       stats: const UserStats(
         successfulLends: 5,
@@ -289,6 +329,11 @@ List<AppUser> seedUsers() {
       phoneVerified: false,
       emailVerified: false,
       responseRate: 0.5,
+      trustSignals: const TrustSignals(
+        responseOpportunities: 10,
+        responsesWithin24h: 5,
+        idVerificationStatus: 'none',
+      ),
       avgResponseMinutes: 240,
       stats: const UserStats(
         successfulLends: 0,

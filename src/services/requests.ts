@@ -7,6 +7,7 @@ import type {
   User,
 } from '@/types'
 import { localDateFromToday } from '@/utils/dates'
+import { EMPTY_TRUST_SIGNALS } from '@/types'
 import {
   assertTransition,
   getReviewProgress,
@@ -211,8 +212,15 @@ export async function createRequest(input: CreateRequestInput): Promise<RequestM
     termsVersion: needsTerms ? TERMS_VERSION : null,
   }
   getStore().requests.push(request)
-
-  return { request: clone(request), listing: null, users: [], notifications: [] }
+  // Real responsiveness: an incoming request is one response opportunity
+  // for the owner (confidence-scaled in the trust formula).
+  const owner = findUser(listing.ownerId)
+  owner.trustSignals = {
+    ...(owner.trustSignals ?? EMPTY_TRUST_SIGNALS),
+    responseOpportunities: (owner.trustSignals?.responseOpportunities ?? 0) + 1,
+    lastOpportunityRequestId: request.id,
+  }
+  return { request: clone(request), listing: null, users: [clone(owner)], notifications: [] }
 }
 
 export async function respondToRequest(
@@ -255,6 +263,10 @@ export async function respondToRequest(
 
   request.status = decision
   request.respondedAt = new Date().toISOString()
+  const owner = findUser(listing.ownerId)
+  const timely = (createdAt: string) =>
+    Date.parse(request.respondedAt!) - Date.parse(createdAt) <= 24 * 60 * 60 * 1000
+  const timelyCount = timely(request.createdAt) ? 1 : 0
   if (decision === 'approved') request.dueAt = request.period.end
 
   // Sell flow: approving an offer reserves the listing and closes the
@@ -272,7 +284,14 @@ export async function respondToRequest(
     updatedListing = clone(listing)
   }
 
-  return { request: clone(request), listing: updatedListing, users: [], notifications: [] }
+  if (timelyCount > 0) {
+    owner.trustSignals = {
+      ...(owner.trustSignals ?? EMPTY_TRUST_SIGNALS),
+      responsesWithin24h: (owner.trustSignals?.responsesWithin24h ?? 0) + timelyCount,
+      lastTimelyResponseRequestId: request.id,
+    }
+  }
+  return { request: clone(request), listing: updatedListing, users: [clone(owner)], notifications: [] }
 }
 
 export async function confirmPickup(
