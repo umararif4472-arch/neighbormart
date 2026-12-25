@@ -18,7 +18,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing'
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
+import { Timestamp, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore'
 
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8')
 
@@ -137,8 +137,10 @@ await check(
     listingId: 'l1',
     reviewerId: 'u-tom',
     revieweeId: 'u-maya',
+    reviewerRole: 'borrower',
     rating: 5,
     comment: 'Great drill',
+    createdAt: '2026-12-25T00:00:00.000Z',
   }),
   true,
 )
@@ -149,8 +151,10 @@ await check(
     listingId: 'l1',
     reviewerId: 'u-tom',
     revieweeId: 'u-maya',
+    reviewerRole: 'borrower',
     rating: 1,
     comment: 'Changed my mind',
+    createdAt: '2026-12-25T00:00:00.000Z',
   }),
   false,
 )
@@ -161,13 +165,23 @@ await check(
     listingId: 'l1',
     reviewerId: 'u-maya',
     revieweeId: 'u-tom',
+    reviewerRole: 'lender',
     rating: 9,
     comment: 'Too many stars',
+    createdAt: '2026-12-25T00:00:00.000Z',
   }),
   false,
 )
 
 console.log('messages + notifications')
+// Production clients bump rateLimits/{uid} before sending, binding the
+// counter to the message id — seed it the same way (the old test
+// skipped this and the rules correctly denied the post).
+await setDoc(doc(admin, 'rateLimits/u-tom'), {
+  messagesCount: 1,
+  messagesWindowStartTs: Timestamp.now(),
+  lastMessageId: 'm1',
+})
 await check(
   'participant can post in the request thread',
   setDoc(doc(tomDb, 'messages/m1'), {
@@ -199,6 +213,94 @@ await check(
 await check(
   'another user cannot read that notification',
   getDoc(doc(tomDb, 'notifications/n1')),
+  false,
+)
+
+await check(
+  'valid deal notification for the other party is allowed',
+  setDoc(doc(tomDb, 'notifications/n2'), {
+    userId: 'u-maya',
+    type: 'message-received',
+    title: 'New message from Tom',
+    body: 'See you at 6!',
+    requestId: 'r1',
+    listingId: 'l1',
+    read: false,
+    createdAt: '2026-12-25T00:00:00.000Z',
+  }),
+  true,
+)
+await check(
+  'non-admin cannot fake an admin-warning notification',
+  setDoc(doc(tomDb, 'notifications/n3'), {
+    userId: 'u-maya',
+    type: 'admin-warning',
+    title: 'Warning from the team',
+    body: 'fake',
+    read: false,
+    createdAt: '2026-12-25T00:00:00.000Z',
+  }),
+  false,
+)
+await check(
+  'admin can send a real admin-warning',
+  setDoc(doc(adminDb, 'notifications/n4'), {
+    userId: 'u-maya',
+    type: 'admin-warning',
+    title: 'A warning from the NeighborMart team',
+    body: 'Please review our community rules.',
+    read: false,
+    createdAt: '2026-12-25T00:00:00.000Z',
+  }),
+  true,
+)
+
+console.log('profile privilege escalation + rate-limit bypass (P0)')
+const evilDb = testEnv.authenticatedContext('u-evil').firestore()
+await check(
+  'new profile cannot self-create as admin',
+  setDoc(doc(evilDb, 'users/u-evil'), { name: 'Evil', role: 'admin' }),
+  false,
+)
+await check(
+  'normal new profile can be created',
+  setDoc(doc(evilDb, 'users/u-evil'), { name: 'Neighbor', badges: [], stats: {} }),
+  true,
+)
+await setDoc(doc(admin, 'users/u-susp'), { name: 'S', suspended: true, warnings: 2 })
+const suspDb = testEnv.authenticatedContext('u-susp').firestore()
+await check(
+  'suspended owner cannot unsuspend themselves',
+  updateDoc(doc(suspDb, 'users/u-susp'), { suspended: false }),
+  false,
+)
+const rlDb = testEnv.authenticatedContext('u-rl').firestore()
+const rlStart = Timestamp.now()
+await check(
+  'rate-limit doc cannot be created already at max',
+  setDoc(doc(rlDb, 'rateLimits/u-rl'), {
+    messagesCount: 30,
+    messagesWindowStartTs: rlStart,
+    lastMessageId: 'x',
+  }),
+  false,
+)
+await check(
+  'first legit quota bump creates the counter',
+  setDoc(doc(rlDb, 'rateLimits/u-rl'), {
+    messagesCount: 1,
+    messagesWindowStartTs: rlStart,
+    lastMessageId: 'm-a',
+  }),
+  true,
+)
+await check(
+  'rebinding lastMessageId without incrementing is rejected',
+  setDoc(doc(rlDb, 'rateLimits/u-rl'), {
+    messagesCount: 1,
+    messagesWindowStartTs: rlStart,
+    lastMessageId: 'm-b',
+  }),
   false,
 )
 

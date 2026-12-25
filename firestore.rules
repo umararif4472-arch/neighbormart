@@ -321,15 +321,53 @@ service cloud.firestore {
         && tsStr(data, 'idVerificationStatus') == 'none';
     }
 
+    // Privilege-escalation guard (production audit 2026-12-25): a new
+    // profile must start unprivileged — isAdmin() trusts role on this
+    // same doc, so create must never accept role:'admin', a suspension
+    // bypass, inflated stats, or badges. Legit clients send none of
+    // these privileged values (stats all-zero, badges []).
+    function statsAllZero(data) {
+      let stats = data.get('stats', {});
+      return stats is map
+        && stats.get('successfulLends', 0) == 0
+        && stats.get('successfulBorrows', 0) == 0
+        && stats.get('salesCompleted', 0) == 0
+        && stats.get('rentalsHosted', 0) == 0
+        && stats.get('onTimeReturns', 0) == 0
+        && stats.get('lateReturns', 0) == 0;
+    }
+    function newProfilePrivilegesOk(data) {
+      return data.get('role', 'member') == 'member'
+        && data.get('suspended', false) == false
+        && data.get('warnings', 0) == 0
+        && statsAllZero(data)
+        && data.get('badges', []) is list
+        && data.get('badges', []).size() == 0;
+    }
+    // Owner updates freeze moderation/stat fields: no self-unsuspend,
+    // no warning wipe, no stat/badge inflation, no joinedAt backdating
+    // (trust account-age input). Deal stats move only via the
+    // statsDeltaOk fan-out branch below; admin fields via admin branches.
+    function ownerPrivilegesFrozen(oldData, newData) {
+      return newData.get('suspended', false) == oldData.get('suspended', false)
+        && newData.get('warnings', 0) == oldData.get('warnings', 0)
+        && newData.get('stats', {}) == oldData.get('stats', {})
+        && newData.get('badges', []) == oldData.get('badges', [])
+        && newData.get('joinedAt', '') == oldData.get('joinedAt', '');
+    }
+
     // --- User profiles -----------------------------------------------------
     match /users/{uid} {
       allow read: if true;
-      allow create: if isUser(uid) && newProfileTrustOk(request.resource.data);
+      allow create: if isUser(uid)
+        && newProfileTrustOk(request.resource.data)
+        && newProfilePrivilegesOk(request.resource.data);
       // Owners manage their own profile but can never change their own
       // role, ID-verified flag, penalty, or counters beyond the exact
       // timely-response +1 / ID-request transitions (ownerTrustUpdateOk).
       allow update: if isUser(uid)
         && request.resource.data.get('role', 'member') == resource.data.get('role', 'member')
+        && ownerPrivilegesFrozen(resource.data, request.resource.data)
         && ownerTrustUpdateOk(uid, resource.data, request.resource.data);
       // Incoming-request fan-out: the requester may add exactly one
       // response opportunity to the owner's trust counters, nothing else.
@@ -466,10 +504,19 @@ service cloud.firestore {
       // One review per party per deal: the deterministic id makes a
       // second create land on an existing doc, which `create` forbids.
       allow create: if signedIn()
+        && notSuspended()
+        && request.resource.data.keys().hasOnly([
+          'requestId', 'listingId', 'reviewerId', 'revieweeId',
+          'reviewerRole', 'rating', 'comment', 'createdAt'])
         && request.resource.data.reviewerId == request.auth.uid
+        && request.resource.data.revieweeId is string
+        && request.resource.data.revieweeId != request.auth.uid
         && request.resource.data.rating is int
         && request.resource.data.rating >= 1
-        && request.resource.data.rating <= 5;
+        && request.resource.data.rating <= 5
+        && request.resource.data.comment is string
+        && request.resource.data.comment.size() <= 2000
+        && request.resource.data.createdAt is string;
       allow update, delete: if false;
     }
 
@@ -485,7 +532,18 @@ service cloud.firestore {
         );
       allow create: if signedIn()
         && notSuspended()
+        && request.resource.data.keys().hasOnly([
+          'requestId', 'senderId', 'body', 'createdAt'])
         && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.requestId is string
+        && request.resource.data.requestId.size() > 0
+        && request.resource.data.requestId.size() <= 128
+        // Web caps at 1000 chars; rules cap is generous (10000) so the
+        // app's longer messages never break — it only stops junk payloads.
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 10000
+        && request.resource.data.createdAt is string
         && isParticipant(
           get(/databases/$(database)/documents/requests/$(request.resource.data.requestId)).data
         )
@@ -496,18 +554,62 @@ service cloud.firestore {
     // --- Notifications --------------------------------------------------------
     match /notifications/{notificationId} {
       allow read, update, delete: if signedIn() && resource.data.userId == request.auth.uid;
-      // Any signed-in user can notify another (deal fan-out); the content
-      // shape is validated so this can't become a spam firehose of junk.
+      // Any signed-in user can notify ANOTHER user (deal fan-out), but
+      // only with a known type and bounded text — and 'admin-warning'
+      // is admin-only, so nobody can fake a team warning. Self-
+      // notifications are denied (every real flow notifies the other
+      // party). Residual risk: a determined user can still send valid-
+      // shaped notifications to others; full prevention needs a server
+      // (Cloud Functions/Blaze), parked under free-only.
       allow create: if signedIn()
+        && notSuspended()
+        && request.resource.data.keys().hasOnly([
+          'userId', 'type', 'title', 'body', 'requestId', 'listingId',
+          'read', 'createdAt'])
         && request.resource.data.userId is string
+        && request.resource.data.userId.size() > 0
+        && request.resource.data.userId != request.auth.uid
+        && request.resource.data.type in [
+          'request-received', 'request-approved', 'request-declined',
+          'pickup-confirmed', 'return-reminder', 'return-confirmed',
+          'overdue', 'review-requested', 'review-received',
+          'issue-reported', 'message-received', 'admin-warning']
+        && (request.resource.data.type != 'admin-warning' || isAdmin())
         && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 300
+        && request.resource.data.body is string
+        && request.resource.data.body.size() <= 2000
+        && request.resource.data.get('requestId', '') is string
+        && request.resource.data.get('requestId', '').size() <= 128
+        && request.resource.data.get('listingId', '') is string
+        && request.resource.data.get('listingId', '').size() <= 128
+        && request.resource.data.createdAt is string
         && request.resource.data.read == false;
     }
 
     // --- Reports (moderation queue) -------------------------------------------
     match /reports/{reportId} {
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'id', 'kind', 'targetId', 'targetOwnerId', 'requestId',
+          'listingId', 'reportedBy', 'reason', 'details', 'note',
+          'status', 'createdAt'])
         && request.resource.data.reportedBy == request.auth.uid
+        && request.resource.data.kind is string
+        && request.resource.data.kind.size() > 0
+        && request.resource.data.kind.size() <= 40
+        && request.resource.data.targetId is string
+        && request.resource.data.targetId.size() > 0
+        && request.resource.data.targetId.size() <= 128
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 200
+        && request.resource.data.get('details', '') is string
+        && request.resource.data.get('details', '').size() <= 5000
+        && request.resource.data.get('note', '') is string
+        && request.resource.data.get('note', '').size() <= 5000
+        && request.resource.data.createdAt is string
         && request.resource.data.status == 'open';
       // Phase 8 moderation: admins work the queue in-app. Resolution
       // may only move status to dismissed/actioned.
@@ -611,32 +713,73 @@ service cloud.firestore {
 
     match /rateLimits/{uid} {
       allow read: if isUser(uid);
-      // Owner-only; counts may rise by at most 1 per write or reset to
-      // 1 when a window rolls over. Only the ten counter fields exist
-      // (listings, messages, and the two AI daily caps).
+
+      // One fixed-window counter transition (production audit
+      // 2026-12-25). The old rule allowed create-at-max, rebinding
+      // last*Id without incrementing, and resetting to 1 at any time
+      // — all three bypassed the quota. Now a counter may only:
+      //   (a) stay exactly unchanged, or
+      //   (b) rise by exactly 1 inside the same window (last*Id may
+      //       rebind only together with this increment), or
+      //   (c) reset to 1 when the OLD window has truly expired and
+      //       the new start is inside the current window, or
+      //   (d) initialise 0/absent -> 1 with a fresh window start.
+      // Both clients already bump count+window+lastId together
+      // (live/rateLimit.ts, live_sync.dart), so legit flows pass.
+      function counterOk(oldData, newData, countKey, startKey, lastKey, window) {
+        let oldCount = oldData.get(countKey, 0);
+        let newCount = newData.get(countKey, 0);
+        let oldStart = oldData.get(startKey, null);
+        let newStart = newData.get(startKey, null);
+        let oldLast = lastKey == '' ? '' : oldData.get(lastKey, '');
+        let newLast = lastKey == '' ? '' : newData.get(lastKey, '');
+        return newCount is int && newCount >= 0
+          && (newStart == null || newStart is timestamp)
+          && newLast is string && newLast.size() <= 128
+          && (
+            // (a) unchanged
+            (newCount == oldCount && newStart == oldStart && newLast == oldLast)
+            // (b) +1 in the same window
+            || (newCount == oldCount + 1 && newStart == oldStart
+              && oldStart is timestamp)
+            // (c) reset after the old window expired
+            || (newCount == 1
+              && oldStart is timestamp
+              && oldStart <= request.time - window
+              && newStart is timestamp
+              && newStart > request.time - window)
+            // (d) first-ever bump for this counter
+            || (newCount == 1 && oldCount == 0 && oldStart == null
+              && newStart is timestamp
+              && newStart > request.time - window)
+          );
+      }
+
+      // Owner-only; only the ten counter fields exist (listings,
+      // messages, and the two AI daily caps). Create is the same
+      // transition from an empty doc, so create-at-max is denied.
       allow create, update: if isUser(uid)
         && request.resource.data.keys().hasOnly([
           'listingsCount', 'listingsWindowStartTs', 'lastListingId',
           'messagesCount', 'messagesWindowStartTs', 'lastMessageId',
           'aiAnalysisCount', 'aiAnalysisWindowStartTs',
           'aiSearchCount', 'aiSearchWindowStartTs'])
-        && request.resource.data.get('listingsCount', 0) is int
-        && request.resource.data.get('messagesCount', 0) is int
-        && request.resource.data.get('aiAnalysisCount', 0) is int
-        && request.resource.data.get('aiSearchCount', 0) is int
-        && (resource == null
-          || ((request.resource.data.get('listingsCount', 0) == resource.data.get('listingsCount', 0)
-              || request.resource.data.get('listingsCount', 0) == resource.data.get('listingsCount', 0) + 1
-              || request.resource.data.get('listingsCount', 0) == 1)
-            && (request.resource.data.get('messagesCount', 0) == resource.data.get('messagesCount', 0)
-              || request.resource.data.get('messagesCount', 0) == resource.data.get('messagesCount', 0) + 1
-              || request.resource.data.get('messagesCount', 0) == 1)
-            && (request.resource.data.get('aiAnalysisCount', 0) == resource.data.get('aiAnalysisCount', 0)
-              || request.resource.data.get('aiAnalysisCount', 0) == resource.data.get('aiAnalysisCount', 0) + 1
-              || request.resource.data.get('aiAnalysisCount', 0) == 1)
-            && (request.resource.data.get('aiSearchCount', 0) == resource.data.get('aiSearchCount', 0)
-              || request.resource.data.get('aiSearchCount', 0) == resource.data.get('aiSearchCount', 0) + 1
-              || request.resource.data.get('aiSearchCount', 0) == 1)));
+        && counterOk(
+          resource == null ? {} : resource.data, request.resource.data,
+          'listingsCount', 'listingsWindowStartTs', 'lastListingId',
+          duration.value(24, 'h'))
+        && counterOk(
+          resource == null ? {} : resource.data, request.resource.data,
+          'messagesCount', 'messagesWindowStartTs', 'lastMessageId',
+          duration.value(60, 's'))
+        && counterOk(
+          resource == null ? {} : resource.data, request.resource.data,
+          'aiAnalysisCount', 'aiAnalysisWindowStartTs', '',
+          duration.value(24, 'h'))
+        && counterOk(
+          resource == null ? {} : resource.data, request.resource.data,
+          'aiSearchCount', 'aiSearchWindowStartTs', '',
+          duration.value(24, 'h'));
       allow delete: if false;
     }
   }

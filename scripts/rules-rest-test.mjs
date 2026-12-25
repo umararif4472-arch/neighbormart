@@ -30,6 +30,8 @@ function tokenFor(uid) {
 const S = (v) => ({ stringValue: v })
 const I = (v) => ({ integerValue: String(v) })
 const B = (v) => ({ booleanValue: v })
+const TS = (d = new Date()) => ({ timestampValue: d.toISOString() })
+const NOW = '2026-12-25T00:00:00.000Z'
 
 async function call(method, path, { uid, fields, mask, createOnly } = {}) {
   const params = new URLSearchParams()
@@ -191,8 +193,10 @@ const reviewFields = (reviewer, reviewee, rating) => ({
   listingId: S('l1'),
   reviewerId: S(reviewer),
   revieweeId: S(reviewee),
+  reviewerRole: S('borrower'),
   rating: I(rating),
   comment: S('Solid'),
+  createdAt: S(NOW),
 })
 await check(
   'reviewer can create their one review',
@@ -228,12 +232,34 @@ await check(
 )
 
 console.log('messages + notifications')
+// Production clients bump rateLimits/{uid} before sending, binding the
+// counter to the new message id (messageQuotaOk). Seed that quota doc
+// the same way — without it the rules correctly deny (the old stale
+// test failure). Re-seed before each message attempt below.
+async function seedMessageQuota(uid, messageId) {
+  await call('PATCH', `rateLimits/${uid}`, {
+    uid: 'owner',
+    fields: {
+      messagesCount: I(1),
+      messagesWindowStartTs: TS(),
+      lastMessageId: S(messageId),
+    },
+  })
+}
+const msgFields = (body, extra = {}) => ({
+  requestId: S('r1'),
+  senderId: S('u-tom'),
+  body: S(body),
+  createdAt: S(NOW),
+  ...extra,
+})
+await seedMessageQuota('u-tom', 'm1')
 await check(
   'participant can post in the request thread',
   call('PATCH', 'messages/m1', {
     uid: 'u-tom',
     createOnly: true,
-    fields: { requestId: S('r1'), senderId: S('u-tom'), body: S('See you at 6!') },
+    fields: msgFields('See you at 6!'),
   }),
   true,
 )
@@ -242,7 +268,117 @@ await check(
   call('PATCH', 'messages/m2', {
     uid: 'u-leo',
     createOnly: true,
-    fields: { requestId: S('r1'), senderId: S('u-leo'), body: S('me too') },
+    fields: { requestId: S('r1'), senderId: S('u-leo'), body: S('me too'), createdAt: S(NOW) },
+  }),
+  false,
+)
+await seedMessageQuota('u-tom', 'm-big')
+await check(
+  'oversized message body is rejected',
+  call('PATCH', 'messages/m-big', {
+    uid: 'u-tom',
+    createOnly: true,
+    fields: msgFields('x'.repeat(10001)),
+  }),
+  false,
+)
+await seedMessageQuota('u-tom', 'm-junk')
+await check(
+  'message with junk extra field is rejected',
+  call('PATCH', 'messages/m-junk', {
+    uid: 'u-tom',
+    createOnly: true,
+    fields: msgFields('hi', { admin: B(true) }),
+  }),
+  false,
+)
+await check(
+  'participant without quota bump cannot post',
+  call('PATCH', 'messages/m-noquota', {
+    uid: 'u-tom',
+    createOnly: true,
+    fields: msgFields('no quota'),
+  }),
+  false,
+)
+
+console.log('notification shape / spam limits')
+const notifFields = (over = {}) => ({
+  userId: S('u-maya'),
+  type: S('message-received'),
+  title: S('New message from Tom'),
+  body: S('See you at 6!'),
+  requestId: S('r1'),
+  listingId: S('l1'),
+  read: B(false),
+  createdAt: S(NOW),
+  ...over,
+})
+await check(
+  'valid deal notification can be created for the other party',
+  call('PATCH', 'notifications/n2', { uid: 'u-tom', createOnly: true, fields: notifFields() }),
+  true,
+)
+await check(
+  'non-admin cannot fake an admin-warning',
+  call('PATCH', 'notifications/n3', {
+    uid: 'u-tom',
+    createOnly: true,
+    fields: notifFields({ type: S('admin-warning'), title: S('Warning from the team') }),
+  }),
+  false,
+)
+await check(
+  'self-notification is rejected',
+  call('PATCH', 'notifications/n4', {
+    uid: 'u-tom',
+    createOnly: true,
+    fields: notifFields({ userId: S('u-tom') }),
+  }),
+  false,
+)
+await check(
+  'unknown notification type is rejected',
+  call('PATCH', 'notifications/n5', {
+    uid: 'u-tom',
+    createOnly: true,
+    fields: notifFields({ type: S('free-money') }),
+  }),
+  false,
+)
+await check(
+  'oversized notification title is rejected',
+  call('PATCH', 'notifications/n6', {
+    uid: 'u-tom',
+    createOnly: true,
+    fields: notifFields({ title: S('x'.repeat(301)) }),
+  }),
+  false,
+)
+
+console.log('report shape limits')
+const reportFields = (over = {}) => ({
+  kind: S('listing'),
+  targetId: S('l1'),
+  targetOwnerId: S('u-maya'),
+  reportedBy: S('u-tom'),
+  reason: S('spam'),
+  details: S('Looks fake'),
+  status: S('open'),
+  createdAt: S(NOW),
+  ...over,
+})
+await check(
+  'valid report can be filed',
+  call('PATCH', 'reports/rep1', { uid: 'u-tom', createOnly: true, fields: reportFields() }),
+  true,
+)
+await check(
+  'report with junk extra field is rejected',
+  call('PATCH', 'reports/rep2', {
+    uid: 'u-tom',
+    createOnly: true,
+    fields: reportFields({ penaltyPoints: I(99) }),
   }),
   false,
 )
@@ -252,6 +388,105 @@ await check(
   true,
 )
 await check('another user cannot read it', call('GET', 'notifications/n1', { uid: 'u-tom' }), false)
+
+console.log('profile privilege escalation (production audit P0)')
+await check(
+  'new profile cannot self-create as admin',
+  call('PATCH', 'users/u-evil', {
+    uid: 'u-evil',
+    createOnly: true,
+    fields: { name: S('Evil'), role: S('admin') },
+  }),
+  false,
+)
+await check(
+  'new profile cannot start with inflated stats',
+  call('PATCH', 'users/u-evil2', {
+    uid: 'u-evil2',
+    createOnly: true,
+    fields: {
+      name: S('Evil2'),
+      stats: { mapValue: { fields: { successfulLends: I(99) } } },
+    },
+  }),
+  false,
+)
+await check(
+  'normal new profile can be created',
+  call('PATCH', 'users/u-new', {
+    uid: 'u-new',
+    createOnly: true,
+    fields: { name: S('New Neighbor'), joinedAt: S(NOW), badges: { arrayValue: { values: [] } } },
+  }),
+  true,
+)
+await call('PATCH', 'users/u-susp', {
+  uid: 'owner',
+  fields: { name: S('Suspended'), suspended: B(true), warnings: I(2) },
+})
+await check(
+  'suspended owner cannot unsuspend themselves',
+  call('PATCH', 'users/u-susp', {
+    uid: 'u-susp',
+    fields: { suspended: B(false) },
+    mask: ['suspended'],
+  }),
+  false,
+)
+await check(
+  'owner cannot wipe their warnings',
+  call('PATCH', 'users/u-susp', {
+    uid: 'u-susp',
+    fields: { warnings: I(0) },
+    mask: ['warnings'],
+  }),
+  false,
+)
+
+console.log('rate-limit bypass attempts (production audit P0)')
+const rlStart = TS()
+await check(
+  'rate-limit doc cannot be created already at max',
+  call('PATCH', 'rateLimits/u-rl', {
+    uid: 'u-rl',
+    createOnly: true,
+    fields: { messagesCount: I(30), messagesWindowStartTs: rlStart, lastMessageId: S('x') },
+  }),
+  false,
+)
+await check(
+  'first legit quota bump creates the counter',
+  call('PATCH', 'rateLimits/u-rl', {
+    uid: 'u-rl',
+    createOnly: true,
+    fields: { messagesCount: I(1), messagesWindowStartTs: rlStart, lastMessageId: S('m-a') },
+  }),
+  true,
+)
+await check(
+  'rebinding lastMessageId without incrementing is rejected',
+  call('PATCH', 'rateLimits/u-rl', {
+    uid: 'u-rl',
+    fields: { messagesCount: I(1), messagesWindowStartTs: rlStart, lastMessageId: S('m-b') },
+  }),
+  false,
+)
+await check(
+  'legit increment with rebind in same window is allowed',
+  call('PATCH', 'rateLimits/u-rl', {
+    uid: 'u-rl',
+    fields: { messagesCount: I(2), messagesWindowStartTs: rlStart, lastMessageId: S('m-b') },
+  }),
+  true,
+)
+await check(
+  'early reset to 1 inside the window is rejected',
+  call('PATCH', 'rateLimits/u-rl', {
+    uid: 'u-rl',
+    fields: { messagesCount: I(1), messagesWindowStartTs: TS(), lastMessageId: S('m-c') },
+  }),
+  false,
+)
 
 console.log(failures === 0 ? '\nALL RULES CHECKS PASSED' : `\n${failures} FAILURES`)
 process.exit(failures === 0 ? 0 : 1)
