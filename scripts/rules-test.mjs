@@ -42,8 +42,15 @@ async function check(name, promise, shouldPass) {
 
 await testEnv.clearFirestore()
 
-// Seed a listing + request with rules disabled.
-const admin = testEnv.withSecurityRulesDisabled().firestore()
+// Seed with rules disabled. rules-unit-testing v6 API: callback form
+// (the old .withSecurityRulesDisabled().firestore() chain was removed,
+// which is why this suite crashed in CI before running any check).
+async function seed(fn) {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await fn(context.firestore())
+  })
+}
+await seed(async (admin) => {
 await setDoc(doc(admin, 'listings/l1'), {
   ownerId: 'u-maya',
   section: 'items',
@@ -65,6 +72,7 @@ await setDoc(doc(admin, 'users/u-maya/private/data'), {
   email: 'maya@example.com',
   blockedUserIds: ['u-leo'],
   homeLocation: { lat: 31.4624, lng: 74.442 },
+})
 })
 
 const anon = testEnv.unauthenticatedContext().firestore()
@@ -177,11 +185,13 @@ console.log('messages + notifications')
 // Production clients bump rateLimits/{uid} before sending, binding the
 // counter to the message id — seed it the same way (the old test
 // skipped this and the rules correctly denied the post).
-await setDoc(doc(admin, 'rateLimits/u-tom'), {
-  messagesCount: 1,
-  messagesWindowStartTs: Timestamp.now(),
-  lastMessageId: 'm1',
-})
+await seed((admin) =>
+  setDoc(doc(admin, 'rateLimits/u-tom'), {
+    messagesCount: 1,
+    messagesWindowStartTs: Timestamp.now(),
+    lastMessageId: 'm1',
+  }),
+)
 await check(
   'participant can post in the request thread',
   setDoc(doc(tomDb, 'messages/m1'), {
@@ -205,7 +215,7 @@ await check(
 await check(
   'recipient can read their own notification',
   (async () => {
-    await setDoc(doc(admin, 'notifications/n1'), { userId: 'u-maya', read: false })
+    await seed((admin) => setDoc(doc(admin, 'notifications/n1'), { userId: 'u-maya', read: false }))
     return getDoc(doc(mayaDb, 'notifications/n1'))
   })(),
   true,
@@ -267,7 +277,7 @@ await check(
   setDoc(doc(evilDb, 'users/u-evil'), { name: 'Neighbor', badges: [], stats: {} }),
   true,
 )
-await setDoc(doc(admin, 'users/u-susp'), { name: 'S', suspended: true, warnings: 2 })
+await seed((admin) => setDoc(doc(admin, 'users/u-susp'), { name: 'S', suspended: true, warnings: 2 }))
 const suspDb = testEnv.authenticatedContext('u-susp').firestore()
 await check(
   'suspended owner cannot unsuspend themselves',
