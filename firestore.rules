@@ -484,7 +484,16 @@ service cloud.firestore {
           || resource.data.ownerId == request.auth.uid)
         && request.resource.data.borrowerId == resource.data.borrowerId
         && request.resource.data.ownerId == resource.data.ownerId
-        && (request.resource.data.status == resource.data.status
+        && request.resource.data.listingId == resource.data.listingId
+        && (
+          // Same-status writes may ONLY record an issue report —
+          // the old blanket same-status allowance let a participant
+          // rewrite price/dates/terms on a live deal (audit P1).
+          (request.resource.data.status == resource.data.status
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['issue'])
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasAll(['issue']))
           || (requestTransitionOk(resource.data.status, request.resource.data.status)
             // Role split inside the lifecycle: only the owner approves,
             // declines, or completes a deal; only the borrower cancels.

@@ -187,6 +187,36 @@ await check(
   true,
 )
 
+await check(
+  'participant cannot rewrite price on a live (approved) request',
+  call('PATCH', 'requests/r1', {
+    uid: 'u-tom',
+    fields: { offerAmount: I(1) },
+    mask: ['offerAmount'],
+  }),
+  false,
+)
+await check(
+  'participant can record an issue on the request (same status)',
+  call('PATCH', 'requests/r1', {
+    uid: 'u-tom',
+    fields: {
+      issue: {
+        mapValue: {
+          fields: {
+            reportedBy: S('u-tom'),
+            reason: S('damage'),
+            note: S('Scratch on return'),
+            reportedAt: S(NOW),
+          },
+        },
+      },
+    },
+    mask: ['issue'],
+  }),
+  true,
+)
+
 console.log('reviews')
 const reviewFields = (reviewer, reviewee, rating) => ({
   requestId: S('r1'),
